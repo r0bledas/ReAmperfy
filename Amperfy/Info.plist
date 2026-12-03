@@ -35,28 +35,6 @@
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>INAlternativeAppNames</key>
-	<array>
-		<dict>
-			<key>INAlternativeAppName</key>
-			<string>Amperfy Music</string>
-			<key>INAlternativeAppNamePronunciationHint</key>
-			<string>amperfy music</string>
-		</dict>
-	</array>
-	<key>INIntentsSupported</key>
-	<array>
-		<string>INPlayMediaIntent</string>
-		<string>PlayIDIntent</string>
-		<string>SearchAndPlayIntent</string>
-	</array>
-	<key>INSupportedMediaCategories</key>
-	<array>
-		<string>INMediaCategoryRadio</string>
-		<string>INMediaCategoryPodcasts</string>
-		<string>INMediaCategoryGeneral</string>
-		<string>INMediaCategoryMusic</string>
-	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
@@ -88,8 +66,6 @@
 		<string>audio</string>
 		<string>fetch</string>
 	</array>
-	<key>UIBrowsableContentSupportsSectionedBrowsing</key>
-	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
