@@ -24,7 +24,7 @@ final class SearchViewModel {
     case cached = "Downloaded"
   }
 
-  private static let categoryItemLimit = 20
+  private nonisolated static let categoryItemLimit = 20
 
   var query = ""
   var scope: Scope = .all
