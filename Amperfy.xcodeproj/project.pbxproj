@@ -465,6 +465,38 @@
 		C0A1B0032EEE000000000003 /* MacWindowHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0A1B0022EEE000000000002 /* MacWindowHelper.swift */; };
 		F9A94F1437AE825A8E847487 /* AppIconSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 768083A8CBFABC35772DCAED /* AppIconSettingsSection.swift */; };
 		FC37DE680FB3834C0B3233ED /* TextSizeSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA4AEDAB7594899F5E00A721 /* TextSizeSettingsSection.swift */; };
+		50CEC6452D1F399700D0E696 /* SsRadioParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50CEC6442D1F399700D0E696 /* SsRadioParserDelegate.swift */; };
+		50C9D649284FAA02007F18D0 /* SubsonicVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50E964A925E8E20E00E3210F /* SubsonicVersion.swift */; };
+		50C9D640284FA9C7007F18D0 /* AutoDownloadLibrarySyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 509A7D832806A232009791D1 /* AutoDownloadLibrarySyncer.swift */; };
+		50C9D652284FAA02007F18D0 /* SsAlbumParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F88A223E867500546F5A /* SsAlbumParserDelegate.swift */; };
+		50C9D647284FAA02007F18D0 /* SsMusicFolderParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50DEEDFF265D46CB0073FF20 /* SsMusicFolderParserDelegate.swift */; };
+		50C9D656284FAA02007F18D0 /* SsDirectoryParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50DEEE01265D4AB30073FF20 /* SsDirectoryParserDelegate.swift */; };
+		50C9D650284FAA02007F18D0 /* SsPlaylistSongsParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A7388422452C1900D3F2D4 /* SsPlaylistSongsParserDelegate.swift */; };
+		50C9D641284FA9C7007F18D0 /* EventLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50CDF201264BB1C000F83EF6 /* EventLogger.swift */; };
+		50C9D658284FAA02007F18D0 /* SsXmlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501267B6264C058500E13F08 /* SsXmlParser.swift */; };
+		50381FCF2D8EE7C6002DD0E7 /* SsIDsParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50381FCE2D8EE7C6002DD0E7 /* SsIDsParserDelegate.swift */; };
+		50C9D653284FAA02007F18D0 /* SubsonicApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F875223852F200546F5A /* SubsonicApi.swift */; };
+		50C9D655284FAA02007F18D0 /* SsPlaylistParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A7388222451ED200D3F2D4 /* SsPlaylistParserDelegate.swift */; };
+		50C9D64C284FAA02007F18D0 /* SubsonicLibrarySyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F88022399F3700546F5A /* SubsonicLibrarySyncer.swift */; };
+		50C9D64B284FAA02007F18D0 /* SubsonicServerApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F87E22399D1900546F5A /* SubsonicServerApi.swift */; };
+		50AE79B02C1F58C60085CBB3 /* SsLyricsParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AE79AF2C1F58C60085CBB3 /* SsLyricsParserDelegate.swift */; };
+		50C9D63E284FA9C7007F18D0 /* BackgroundLibrarySyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 509A7D8128059A0D009791D1 /* BackgroundLibrarySyncer.swift */; };
+		50C9D64E284FAA02007F18D0 /* SsArtistParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F886223BD68B00546F5A /* SsArtistParserDelegate.swift */; };
+		50C9D643284FA9C7007F18D0 /* BackgroundFetchTriggeredSyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5040B2C5269D947F00911451 /* BackgroundFetchTriggeredSyncer.swift */; };
+		50C9D64F284FAA02007F18D0 /* SsGenreParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50973ADC2636E4C4005497CA /* SsGenreParserDelegate.swift */; };
+		50C9D651284FAA02007F18D0 /* SsPodcastEpisodeParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50C80F2726831DB40022F710 /* SsPodcastEpisodeParserDelegate.swift */; };
+		504262A52BF48ADF00B5EF38 /* CommonLibrarySyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504262A42BF48ADF00B5EF38 /* CommonLibrarySyncer.swift */; };
+		50ED756628CBC5D200E5D347 /* LibrarySyncerProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ED756528CBC5D200E5D347 /* LibrarySyncerProxy.swift */; };
+		50C9D642284FA9C7007F18D0 /* GenericXmlParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5077F954222C58A10099CA91 /* GenericXmlParser.swift */; };
+		50C9D657284FAA02007F18D0 /* SsSongParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A85EEC2689C5DB00FB3E31 /* SsSongParserDelegate.swift */; };
+		50AE79AE2C1E23930085CBB3 /* SsOpenSubsonicExtensionsParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AE79AD2C1E23920085CBB3 /* SsOpenSubsonicExtensionsParserDelegate.swift */; };
+		50C9D64A284FAA02007F18D0 /* SsPodcastParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501A7D402680B0710055A51B /* SsPodcastParserDelegate.swift */; };
+		50C9D654284FAA02007F18D0 /* SsPlayableParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50A738802244B03700D3F2D4 /* SsPlayableParserDelegate.swift */; };
+		50C9D64D284FAA02007F18D0 /* SubsonicArtworkDownloadDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 502C0044224C0B1400DA0D1E /* SubsonicArtworkDownloadDelegate.swift */; };
+		50C9D646284FA9C7007F18D0 /* LoginCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50BA92EE21CBF45D00E5901D /* LoginCredentials.swift */; };
+		50C9D648284FAA02007F18D0 /* SsPingParserDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F884223A1E4600546F5A /* SsPingParserDelegate.swift */; };
+		50C9D645284FA9C7007F18D0 /* BackendApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5086F87A22397B8400546F5A /* BackendApi.swift */; };
+		50C9D644284FA9C7007F18D0 /* BackendProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500B2B302249607B00D14EF4 /* BackendProxy.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -2403,6 +2435,9 @@
 				50C9D68B284FAA6C007F18D0 /* PodcastEpisodeMO+CoreDataClass.swift in Sources */,
 				50C9D6BD284FAA87007F18D0 /* Album.swift in Sources */,
 				50C9D661284FAA0B007F18D0 /* AlbumParserDelegate.swift in Sources */,
+				50CEC6452D1F399700D0E696 /* SsRadioParserDelegate.swift in Sources */,
+				50C9D649284FAA02007F18D0 /* SubsonicVersion.swift in Sources */,
+				50C9D640284FA9C7007F18D0 /* AutoDownloadLibrarySyncer.swift in Sources */,
 				50C9D6D7284FAB88007F18D0 /* PlayerNotificationAdapter.swift in Sources */,
 				50C9D663284FAA0B007F18D0 /* AuthentificationHandshake.swift in Sources */,
 				50C9D67C284FAA6C007F18D0 /* PodcastMO+CoreDataClass.swift in Sources */,
@@ -2413,10 +2448,15 @@
 				50C9D6AB284FAA87007F18D0 /* Playlist.swift in Sources */,
 				50C9D71E285088DA007F18D0 /* RoundedImage.swift in Sources */,
 				50C9D71928508803007F18D0 /* LibraryEntityImage.swift in Sources */,
+				50C9D652284FAA02007F18D0 /* SsAlbumParserDelegate.swift in Sources */,
 				50C9D68A284FAA6C007F18D0 /* EmbeddedArtworkMO+CoreDataProperties.swift in Sources */,
 				50C9D66D284FAA4D007F18D0 /* FetchedResultsControllers.swift in Sources */,
 				50C9D6C3284FAACE007F18D0 /* DownloadProtocols.swift in Sources */,
 				50E59A4D2ED7541900F2B65C /* HomeSection.swift in Sources */,
+				50C9D647284FAA02007F18D0 /* SsMusicFolderParserDelegate.swift in Sources */,
+				50C9D656284FAA02007F18D0 /* SsDirectoryParserDelegate.swift in Sources */,
+				50C9D650284FAA02007F18D0 /* SsPlaylistSongsParserDelegate.swift in Sources */,
+				50C9D641284FA9C7007F18D0 /* EventLogger.swift in Sources */,
 				50C9D6B0284FAA87007F18D0 /* Download.swift in Sources */,
 				50C9D6AD284FAA87007F18D0 /* Directory.swift in Sources */,
 				504415C72EE865D1005E8429 /* Settings.swift in Sources */,
@@ -2430,8 +2470,10 @@
 				50C9D68C284FAA6C007F18D0 /* ScrobbleEntryMO+CoreDataClass.swift in Sources */,
 				50C9D6A0284FAA6C007F18D0 /* ScrobbleEntryMO+CoreDataProperties.swift in Sources */,
 				50C9D6E9284FACAF007F18D0 /* ArtworkCollection.swift in Sources */,
+				50C9D658284FAA02007F18D0 /* SsXmlParser.swift in Sources */,
 				505CA1FA2B87387600AA81CD /* SearchHistoryItemMO+CoreDataClass.swift in Sources */,
 				50C9D67B284FAA6C007F18D0 /* PodcastMO+CoreDataProperties.swift in Sources */,
+				50381FCF2D8EE7C6002DD0E7 /* SsIDsParserDelegate.swift in Sources */,
 				50C9D65E284FAA0B007F18D0 /* AmpacheArtworkDownloadDelegate.swift in Sources */,
 				50C9D6D3284FAB0C007F18D0 /* JSONConverter.swift in Sources */,
 				50D54B6D2E30FFDB0078631E /* Magnitude.swift in Sources */,
@@ -2450,9 +2492,12 @@
 				50C9D70628507573007F18D0 /* ClockTime.swift in Sources */,
 				5021B1282BC723F400893C33 /* FuzzySearcher.swift in Sources */,
 				50C9D67A284FAA6C007F18D0 /* GenreMO+CoreDataClass.swift in Sources */,
+				50C9D653284FAA02007F18D0 /* SubsonicApi.swift in Sources */,
 				50C9D6D6284FAB88007F18D0 /* PlayerFacade.swift in Sources */,
 				50C9D68D284FAA6C007F18D0 /* EmbeddedArtworkMO+CoreDataClass.swift in Sources */,
+				50C9D655284FAA02007F18D0 /* SsPlaylistParserDelegate.swift in Sources */,
 				50C9D71A28508803007F18D0 /* EntityImageView.swift in Sources */,
+				50C9D64C284FAA02007F18D0 /* SubsonicLibrarySyncer.swift in Sources */,
 				50C9D691284FAA6C007F18D0 /* ArtworkMO+CoreDataClass.swift in Sources */,
 				50C9D674284FAA4D007F18D0 /* SwipeActionSettings.swift in Sources */,
 				5084F7122ED9E47100D8D3DA /* Account.swift in Sources */,
@@ -2460,6 +2505,7 @@
 				50C9D65F284FAA0B007F18D0 /* AmpacheLibrarySyncer.swift in Sources */,
 				50C9D6D4284FAB88007F18D0 /* PlayerDownloadPreparationHandler.swift in Sources */,
 				50C9D673284FAA4D007F18D0 /* LibraryUpdater.swift in Sources */,
+				50C9D64B284FAA02007F18D0 /* SubsonicServerApi.swift in Sources */,
 				50C9D65C284FAA0B007F18D0 /* GenreParserDelegate.swift in Sources */,
 				50C9D6D2284FAB0C007F18D0 /* StringHasher.swift in Sources */,
 				B5C8DE010000000000000001 /* ClientCertificateManager.swift in Sources */,
@@ -2468,26 +2514,37 @@
 				5087DE392EF0437F00644893 /* MetaManager.swift in Sources */,
 				50C9D696284FAA6C007F18D0 /* DownloadMO+CoreDataProperties.swift in Sources */,
 				50C9D6B7284FAA87007F18D0 /* UserStatistics.swift in Sources */,
+				50AE79B02C1F58C60085CBB3 /* SsLyricsParserDelegate.swift in Sources */,
 				50C9D69D284FAA6C007F18D0 /* AbstractPlayableMO+CoreDataClass.swift in Sources */,
+				50C9D63E284FA9C7007F18D0 /* BackgroundLibrarySyncer.swift in Sources */,
 				50C9D67E284FAA6C007F18D0 /* UserStatisticsMO+CoreDataClass.swift in Sources */,
 				50C9D6AE284FAA87007F18D0 /* PlayerData.swift in Sources */,
+				50C9D64E284FAA02007F18D0 /* SsArtistParserDelegate.swift in Sources */,
 				50C9D6A7284FAA7F007F18D0 /* CoreDataMigrator.swift in Sources */,
 				50C9D676284FAA4D007F18D0 /* LibraryElementEnum.swift in Sources */,
 				50C9D6AF284FAA87007F18D0 /* Genre.swift in Sources */,
 				50C9D666284FAA0B007F18D0 /* PlayableParserDelegate.swift in Sources */,
+				50C9D643284FA9C7007F18D0 /* BackgroundFetchTriggeredSyncer.swift in Sources */,
+				50C9D64F284FAA02007F18D0 /* SsGenreParserDelegate.swift in Sources */,
+				50C9D651284FAA02007F18D0 /* SsPodcastEpisodeParserDelegate.swift in Sources */,
 				50C9D660284FAA0B007F18D0 /* AuthParserDelegate.swift in Sources */,
 				50C9D6E3284FAB96007F18D0 /* UIImageAssetsExtension.swift in Sources */,
 				505CA1FE2B8739AE00AA81CD /* SearchHistoryItem.swift in Sources */,
 				50C9D69B284FAA6C007F18D0 /* PlayerMO+CoreDataClass.swift in Sources */,
 				50C9D69E284FAA6C007F18D0 /* AbstractLibraryEntityMO+CoreDataProperties.swift in Sources */,
 				50C3B9AE2EED882D00F5CAB7 /* SettingEnumerations.swift in Sources */,
+				504262A52BF48ADF00B5EF38 /* CommonLibrarySyncer.swift in Sources */,
 				505CA1FC2B87387600AA81CD /* SearchHistoryItemMO+CoreDataProperties.swift in Sources */,
+				50ED756628CBC5D200E5D347 /* LibrarySyncerProxy.swift in Sources */,
+				50C9D642284FA9C7007F18D0 /* GenericXmlParser.swift in Sources */,
 				50C9D683284FAA6C007F18D0 /* PlaylistItemMO+CoreDataClass.swift in Sources */,
 				50C3B9AC2EED848B00F5CAB7 /* LegacySettings.swift in Sources */,
 				50C9D664284FAA0B007F18D0 /* CatalogParserDelegate.swift in Sources */,
 				50C9D690284FAA6C007F18D0 /* ArtworkMO+CoreDataProperties.swift in Sources */,
+				50C9D657284FAA02007F18D0 /* SsSongParserDelegate.swift in Sources */,
 				5023D9B02BD9A55E00310144 /* CacheFileManager.swift in Sources */,
 				50C9D6C1284FAACE007F18D0 /* PlayableDownloadDelegate.swift in Sources */,
+				50AE79AE2C1E23930085CBB3 /* SsOpenSubsonicExtensionsParserDelegate.swift in Sources */,
 				50C9D671284FAA4D007F18D0 /* Identifyable.swift in Sources */,
 				50C9D6B2284FAA87007F18D0 /* ScrobbleEntry.swift in Sources */,
 				50AB3B462F03119800556CE4 /* GenerativeArtView.swift in Sources */,
@@ -2498,6 +2555,7 @@
 				50C9D692284FAA6C007F18D0 /* DownloadMO+CoreDataClass.swift in Sources */,
 				50C9D662284FAA0B007F18D0 /* AmpacheXmlServerApi.swift in Sources */,
 				505CA1F52B848B8300AA81CD /* QuickActionsHandler.swift in Sources */,
+				50C9D64A284FAA02007F18D0 /* SsPodcastParserDelegate.swift in Sources */,
 				50C9D6DC284FAB88007F18D0 /* RemoteCommandCenterHandler.swift in Sources */,
 				50C9D6D8284FAB88007F18D0 /* PlayerUtil.swift in Sources */,
 				50C9D6C5284FAB0C007F18D0 /* Utilities.swift in Sources */,
@@ -2507,14 +2565,18 @@
 				09EB5F102F93B96E00B1C71C /* ShareSongAction.swift in Sources */,
 				50C9D6C0284FAACE007F18D0 /* DownloadManagerSessionExtension.swift in Sources */,
 				50C9D6C4284FAB0C007F18D0 /* LocalNotificationManager.swift in Sources */,
+				50C9D654284FAA02007F18D0 /* SsPlayableParserDelegate.swift in Sources */,
 				50E77DB428D1B63200BDF882 /* LibraryDisplaySettings.swift in Sources */,
+				50C9D64D284FAA02007F18D0 /* SubsonicArtworkDownloadDelegate.swift in Sources */,
 				50BE5D9828511C3800156FC6 /* Amperfy.xcdatamodeld in Sources */,
 				50C9D65B284FAA0B007F18D0 /* PodcastParserDelegate.swift in Sources */,
 				50C9D67F284FAA6C007F18D0 /* LogEntryMO+CoreDataProperties.swift in Sources */,
+				50C9D646284FA9C7007F18D0 /* LoginCredentials.swift in Sources */,
 				50C9D6EB284FAD51007F18D0 /* PodcastsShowType.swift in Sources */,
 				50C9D71828508005007F18D0 /* CommonString.swift in Sources */,
 				50C9D63F284FA9C7007F18D0 /* ScrobbleSyncer.swift in Sources */,
 				50381FD12D8F1623002DD0E7 /* IDsParserDelegate.swift in Sources */,
+				50C9D648284FAA02007F18D0 /* SsPingParserDelegate.swift in Sources */,
 				50C9D6A8284FAA7F007F18D0 /* CoreDataMigrationExtensions.swift in Sources */,
 				50C9D698284FAA6C007F18D0 /* DirectoryMO+CoreDataClass.swift in Sources */,
 				507252E02EF9888200FFFA4D /* AccountNotificationHandler.swift in Sources */,
@@ -2532,6 +2594,7 @@
 				50C9D668284FAA0B007F18D0 /* AmpacheApi.swift in Sources */,
 				50C9D6A1284FAA6C007F18D0 /* GenreMO+CoreDataProperties.swift in Sources */,
 				50CEC63F2D1EDCE500D0E696 /* RadioMO+CoreDataProperties.swift in Sources */,
+				50C9D645284FA9C7007F18D0 /* BackendApi.swift in Sources */,
 				50C9D6DE284FAB88007F18D0 /* PlayQueueHandler.swift in Sources */,
 				50C9D681284FAA6C007F18D0 /* MusicFolderMO+CoreDataProperties.swift in Sources */,
 				50C9D6AC284FAA87007F18D0 /* Podcast.swift in Sources */,
@@ -2541,6 +2604,7 @@
 				50C9D686284FAA6C007F18D0 /* PlaylistItemMO+CoreDataProperties.swift in Sources */,
 				50C9D6A5284FAA7F007F18D0 /* CoreDataMigrationStep.swift in Sources */,
 				50C9D6B9284FAA87007F18D0 /* Artist.swift in Sources */,
+				50C9D644284FA9C7007F18D0 /* BackendProxy.swift in Sources */,
 				50C9D69A284FAA6C007F18D0 /* AbstractLibraryEntityMO+CoreDataClass.swift in Sources */,
 				50C9D678284FAA6C007F18D0 /* SongMO+CoreDataProperties.swift in Sources */,
 				50C9D687284FAA6C007F18D0 /* AlbumMO+CoreDataProperties.swift in Sources */,
