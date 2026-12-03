@@ -94,10 +94,6 @@ final class AppSettingsBridge: NSObject {
   private var cancellables: Set<AnyCancellable> = []
   private var accountNotificationHandler: AccountNotificationHandler?
 
-  private var appDelegate: AppDelegate {
-    UIApplication.shared.delegate as! AppDelegate
-  }
-
   init(themeState: AppThemeState) {
     self.themeState = themeState
     super.init()

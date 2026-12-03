@@ -19,7 +19,7 @@ import UIKit
 @MainActor
 @Observable
 final class PlayerState: NSObject, MusicPlayable {
-  let player: PlayerFacade
+  var player: PlayerFacade
 
   private(set) var currentlyPlaying: AbstractPlayable?
   private(set) var isPlaying = false
