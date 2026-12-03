@@ -195,29 +195,38 @@ final class SearchViewModel {
       isSearchingRemote = true
       defer { isSearchingRemote = false }
 
-      let syncer = appDelegate.getMeta(account.info).librarySyncer
-      await withTaskGroup(of: Void.self) { group in
-        group.addTask { @MainActor in
+      let accountInfo = account.info
+      let tasks: [Task<(), Never>] = [
+        Task { @MainActor [weak self] in
+          guard let self else { return }
           do {
-            try await syncer.searchArtists(searchText: searchText)
+            try await self.appDelegate.getMeta(accountInfo).librarySyncer
+              .searchArtists(searchText: searchText)
           } catch {
             self.appDelegate.eventLogger.report(topic: "Artists Search", error: error, displayPopup: false)
           }
-        }
-        group.addTask { @MainActor in
+        },
+        Task { @MainActor [weak self] in
+          guard let self else { return }
           do {
-            try await syncer.searchAlbums(searchText: searchText)
+            try await self.appDelegate.getMeta(accountInfo).librarySyncer
+              .searchAlbums(searchText: searchText)
           } catch {
             self.appDelegate.eventLogger.report(topic: "Albums Search", error: error, displayPopup: false)
           }
-        }
-        group.addTask { @MainActor in
+        },
+        Task { @MainActor [weak self] in
+          guard let self else { return }
           do {
-            try await syncer.searchSongs(searchText: searchText)
+            try await self.appDelegate.getMeta(accountInfo).librarySyncer
+              .searchSongs(searchText: searchText)
           } catch {
             self.appDelegate.eventLogger.report(topic: "Songs Search", error: error, displayPopup: false)
           }
-        }
+        },
+      ]
+      for task in tasks {
+        await task.value
       }
 
       guard !Task.isCancelled else { return }

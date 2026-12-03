@@ -241,67 +241,75 @@ class HomeManager: NSObject {
   func refreshFromRemote(force: Bool) async {
     guard storage.settings.user.isOnlineMode else { return }
     let key = "home-\(account.info.ident)"
-    await RefreshCoordinator.shared.refreshIfNeeded(key: key, cooldown: 90, force: force) {
-      await withTaskGroup(of: Void.self) { group in
-        if self.orderedVisibleSections.contains(where: { $0 == .newestAlbums }) {
-          group.addTask { @MainActor in
-            do {
-              try await AutoDownloadLibrarySyncer(
-                storage: self.storage,
-                account: self.account,
-                librarySyncer: self.getMeta(self.account.info).librarySyncer,
-                playableDownloadManager: self.getMeta(self.account.info).playableDownloadManager
-              )
-              .syncNewestLibraryElements(offset: 0, count: Self.sectionMaxItemCount)
-            } catch {
-              self.eventLogger.report(topic: "Newest Albums Sync", error: error, displayPopup: false)
-            }
+    await RefreshCoordinator.shared.refreshIfNeeded(key: key, cooldown: 90, force: force) { [weak self] in
+      guard let self else { return }
+      var tasks: [Task<(), Never>] = []
+      if self.orderedVisibleSections.contains(where: { $0 == .newestAlbums }) {
+        tasks.append(Task { @MainActor [weak self] in
+          guard let self else { return }
+          do {
+            try await AutoDownloadLibrarySyncer(
+              storage: self.storage,
+              account: self.account,
+              librarySyncer: self.getMeta(self.account.info).librarySyncer,
+              playableDownloadManager: self.getMeta(self.account.info).playableDownloadManager
+            )
+            .syncNewestLibraryElements(offset: 0, count: Self.sectionMaxItemCount)
+          } catch {
+            self.eventLogger.report(topic: "Newest Albums Sync", error: error, displayPopup: false)
           }
-        }
-        if self.orderedVisibleSections.contains(where: { $0 == .recentlyPlayedAlbums }) {
-          group.addTask { @MainActor in
-            do {
-              try await self.getMeta(self.account.info).librarySyncer
-                .syncRecentAlbums(offset: 0, count: Self.sectionMaxItemCount)
-            } catch {
-              self.eventLogger.report(topic: "Recent Albums Sync", error: error, displayPopup: false)
-            }
+        })
+      }
+      if self.orderedVisibleSections.contains(where: { $0 == .recentlyPlayedAlbums }) {
+        tasks.append(Task { @MainActor [weak self] in
+          guard let self else { return }
+          do {
+            try await self.getMeta(self.account.info).librarySyncer
+              .syncRecentAlbums(offset: 0, count: Self.sectionMaxItemCount)
+          } catch {
+            self.eventLogger.report(topic: "Recent Albums Sync", error: error, displayPopup: false)
           }
-        }
-        if self.orderedVisibleSections.contains(where: { $0 == .lastTimePlayedPlaylists }) {
-          group.addTask { @MainActor in
-            do {
-              try await self.getMeta(self.account.info).librarySyncer
-                .syncDownPlaylistsWithoutSongs()
-            } catch {
-              self.eventLogger.report(topic: "Playlists Sync", error: error, displayPopup: false)
-            }
+        })
+      }
+      if self.orderedVisibleSections.contains(where: { $0 == .lastTimePlayedPlaylists }) {
+        tasks.append(Task { @MainActor [weak self] in
+          guard let self else { return }
+          do {
+            try await self.getMeta(self.account.info).librarySyncer
+              .syncDownPlaylistsWithoutSongs()
+          } catch {
+            self.eventLogger.report(topic: "Playlists Sync", error: error, displayPopup: false)
           }
-        }
-        if self.orderedVisibleSections.contains(where: { $0 == .newestPodcastEpisodes }) {
-          group.addTask { @MainActor in
-            do {
-              _ = try await AutoDownloadLibrarySyncer(
-                storage: self.storage,
-                account: self.account,
-                librarySyncer: self.getMeta(self.account.info).librarySyncer,
-                playableDownloadManager: self.getMeta(self.account.info).playableDownloadManager
-              )
-              .syncNewestPodcastEpisodes()
-            } catch {
-              self.eventLogger.report(topic: "Podcasts Sync", error: error, displayPopup: false)
-            }
+        })
+      }
+      if self.orderedVisibleSections.contains(where: { $0 == .newestPodcastEpisodes }) {
+        tasks.append(Task { @MainActor [weak self] in
+          guard let self else { return }
+          do {
+            _ = try await AutoDownloadLibrarySyncer(
+              storage: self.storage,
+              account: self.account,
+              librarySyncer: self.getMeta(self.account.info).librarySyncer,
+              playableDownloadManager: self.getMeta(self.account.info).playableDownloadManager
+            )
+            .syncNewestPodcastEpisodes()
+          } catch {
+            self.eventLogger.report(topic: "Podcasts Sync", error: error, displayPopup: false)
           }
-        }
-        if self.orderedVisibleSections.contains(where: { $0 == .radios }) {
-          group.addTask { @MainActor in
-            do {
-              try await self.getMeta(self.account.info).librarySyncer.syncRadios()
-            } catch {
-              self.eventLogger.report(topic: "Radios Sync", error: error, displayPopup: false)
-            }
+        })
+      }
+      if self.orderedVisibleSections.contains(where: { $0 == .radios }) {
+        tasks.append(Task { @MainActor [weak self] in
+          guard let self else { return }
+          do {
+            try await self.getMeta(self.account.info).librarySyncer.syncRadios()
+          } catch {
+            self.eventLogger.report(topic: "Radios Sync", error: error, displayPopup: false)
           }
-        }
+        })
+      }
+      for task in tasks {
+        await task.value
       }
     }
   }
