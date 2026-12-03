@@ -68,10 +68,8 @@ struct AccountSettingsView: View {
     }
     let account = appDelegate.storage.main.library.getAccount(info: accountInfo)
     appDelegate.player.logout(account: account)
-    let syncVC = AppStoryboard.Main.segueToSync(account: account)
-    syncVC.modalPresentationStyle = .formSheet
-    AppDelegate.mainSceneDelegate?.window?.rootViewController?.dismiss(animated: false)
-    AppDelegate.mainSceneDelegate?.window?.rootViewController?.present(syncVC, animated: true)
+    ArtworkImageCache.shared.clear()
+    AppDelegate.mainSceneDelegate?.showSync(account: account)
   }
 
   private func httpHeaders(accountInfo: AccountInfo) -> [String: String] {
@@ -115,6 +113,7 @@ struct AccountSettingsView: View {
 
     // delete cached files
     CacheFileManager.shared.deleteAccountCache(accountInfo: accountInfo)
+    ArtworkImageCache.shared.clear()
     // reset login credentials -> at new start the login view is presented to auth and resync library
     appDelegate.storage.settings.accounts.logout(accountInfo)
     appDelegate.notificationHandler.post(name: .accountDeleted, object: nil, userInfo: nil)
@@ -139,18 +138,12 @@ struct AccountSettingsView: View {
             .read.themePreference.asColor
         )
       appDelegate.applyAppThemeToAlreadyLoadedViews()
-      guard let mainScene = AppDelegate.mainSceneDelegate else { return }
-      mainScene
-        .replaceMainRootViewController(
-          vc: AppStoryboard.Main
-            .segueToMainWindow(account: newActiveAccount)
-        )
+      AppDelegate.mainSceneDelegate?.showMain(account: newActiveAccount)
     } else {
       // No other account: Behave like initial App start
       // force resync after login
       appDelegate.storage.settings.app.isLibrarySynced = false
-      let loginVC = AppStoryboard.Main.segueToLogin()
-      AppDelegate.mainSceneDelegate?.replaceMainRootViewController(vc: loginVC)
+      AppDelegate.mainSceneDelegate?.showLogin()
     }
   }
 

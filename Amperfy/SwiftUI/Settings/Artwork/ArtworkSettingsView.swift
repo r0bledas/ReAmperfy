@@ -158,6 +158,7 @@ struct ArtworkSettingsView: View {
                     .deleteRemoteArtworkCachePaths(account: account)
                   appDelegate.storage.main.library.saveContext()
                   fileManager.deleteRemoteArtworkCache(accountInfo: activeAccountInfo)
+                  ArtworkImageCache.shared.clear()
                   appDelegate.getMeta(activeAccountInfo).artworkDownloadManager.start()
                   updateArtworkCacheSize()
                 },

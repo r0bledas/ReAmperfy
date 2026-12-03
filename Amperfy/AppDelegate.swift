@@ -325,18 +325,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     UIView.appearance().tintColor = color
   }
 
-  // the following applies the tint color to already loaded views in all windows (UIKit)
-  func applyAppThemeToAlreadyLoadedViews() {
-    let windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-    let windows = windowScene.flatMap { $0.windows }
-
-    for window in windows {
-      for view in window.subviews {
-        view.removeFromSuperview()
-        window.addSubview(view)
-      }
-    }
-  }
+  // Theme tinting is driven reactively by AppThemeState in SwiftUI.
+  func applyAppThemeToAlreadyLoadedViews() {}
 
   func switchAccount(accountInfo: AccountInfo) {
     storage.settings.accounts.switchActiveAccount(accountInfo)
@@ -352,14 +342,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
       color: appDelegate.storage.settings.accounts.getSetting(accountInfo)
         .read.themePreference.asColor
     )
-    applyAppThemeToAlreadyLoadedViews()
     AmperfyAppShortcuts.updateAppShortcutParameters()
-    guard let mainScene = AppDelegate.mainSceneDelegate else { return }
-    mainScene
-      .replaceMainRootViewController(
-        vc: AppStoryboard.Main
-          .segueToMainWindow(account: account)
-      )
+    AppDelegate.mainSceneDelegate?.showMain(account: account)
   }
 
   /// Stores the mode and, when it changed, posts .offlineModeChanged to what depends on it.

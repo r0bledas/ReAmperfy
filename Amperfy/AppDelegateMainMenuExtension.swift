@@ -95,7 +95,7 @@ extension AppDelegate {
 
     builder.insertChild(UIMenu(options: .displayInline, children: [
       UIAction(title: "Report an issue on GitHub") { _ in
-        if let url = URL(string: "https://github.com/BLeeEZ/amperfy/issues") {
+        if let url = URL(string: "https://github.com/r0bledas/ReAmperfy/issues") {
           UIApplication.shared.open(url)
         }
       },
@@ -140,14 +140,11 @@ extension AppDelegate {
   @objc
   private func keyCommandGoToCurrent() {
     let playable = player.currentlyPlaying
-    guard let album = playable?.asSong?.album, let account = playable?.account else { return }
+    guard let song = playable?.asSong, let album = song.album else { return }
     appDelegate.userStatistics.usedAction(.alertGoToAlbum)
-    let albumDetailVC = AppStoryboard.Main.segueToAlbumDetail(
-      account: account,
-      album: album,
-      songToScrollTo: playable?.asSong
+    displayInLibraryTab(
+      route: .album(album.managedObject.objectID, scrollToSongID: song.managedObject.objectID)
     )
-    displayInLibraryTab(vc: albumDetailVC)
   }
 
   @objc
@@ -271,6 +268,7 @@ extension AppDelegate {
     let section3 = [
       createSleepTimerMenu(refreshCB: {
         self.rebuildMainMenu()
+        AppThemeState.shared?.notifyEntityMutation()
       }),
     ]
 
@@ -428,10 +426,18 @@ extension AppDelegate {
           self.appDelegate.eventLogger.info(
             topic: "Sleep Timer",
             message: "Sleep Timer paused playback.",
-            toast: AlertToastText(title: "Sleep Timer", subtitle: "Paused by sleep timer")
+            displayPopup: false
+          )
+          NoticeCenter.shared.show(
+            title: "Sleep Timer",
+            subtitle: "Paused playback",
+            systemImage: "moon.zzz.fill",
+            style: .info
           )
           self.appDelegate.sleepTimer?.invalidate()
           self.appDelegate.sleepTimer = nil
+          self.rebuildMainMenu()
+          AppThemeState.shared?.notifyEntityMutation()
         }
       }
   }

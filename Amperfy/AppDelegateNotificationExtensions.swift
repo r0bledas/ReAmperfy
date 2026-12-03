@@ -67,21 +67,25 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
       userStatistics.appStartedViaNotification()
       switch contentType {
       case .podcastEpisode:
+        if storage.settings.accounts.active != accountInfo {
+          switchAccount(accountInfo: accountInfo)
+        }
         let account = storage.main.library.getAccount(info: accountInfo)
         let episode = storage.main.library.getPodcastEpisode(for: account, id: id)
         if let podcast = episode?.podcast {
-          let podcastDetailVC = AppStoryboard.Main.segueToPodcastDetail(
-            account: account,
-            podcast: podcast
+          displayInLibraryTab(
+            route: .podcast(
+              podcast.managedObject.objectID,
+              scrollToEpisodeID: episode?.managedObject.objectID
+            )
           )
-          displayInLibraryTab(vc: podcastDetailVC)
         }
       }
     }
   }
 
-  func displayInLibraryTab(vc: UIViewController) {
-    Self.mainWindowHostVC?.pushNavLibrary(vc: vc)
+  func displayInLibraryTab(route: AppCoordinator.AppRoute) {
+    Self.mainWindowHostVC?.navigateInLibrary(route: route)
   }
 
   func visualizePopupPlayer(

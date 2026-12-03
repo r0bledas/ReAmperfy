@@ -260,11 +260,13 @@ struct LibrarySettingsView: View {
                   let account = appDelegate.storage.main.library
                     .getAccount(info: activeAccountInfo)
                   appDelegate.getMeta(account.info).playableDownloadManager.stop()
+                  appDelegate.getMeta(account.info).playableDownloadManager.clearFinishedDownloads()
                   appDelegate.storage.main.library
                     .deletePlayableCachePaths(for: account)
                   appDelegate.storage.main.library.saveContext()
                   fileManager.deletePlayableCache(accountInfo: account.info)
                   appDelegate.getMeta(account.info).playableDownloadManager.start()
+                  AppThemeState.shared?.notifyEntityMutation()
                 }, secondaryButton: .cancel()
               )
             }

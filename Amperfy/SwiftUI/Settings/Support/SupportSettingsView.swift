@@ -45,7 +45,7 @@ struct SupportSettingsView: View {
             title: "Report an issue on GitHub",
             splitPercentage: splitPercentage
           ) {
-            if let url = URL(string: "https://github.com/BLeeEZ/amperfy/issues") {
+            if let url = URL(string: "https://github.com/r0bledas/ReAmperfy/issues") {
               UIApplication.shared.open(url)
             }
           }
@@ -56,11 +56,10 @@ struct SupportSettingsView: View {
             if MFMailComposeViewController.canSendMail() {
               isShowingMailView.toggle()
             } else {
-              appDelegate.eventLogger.info(
-                topic: "Email Info",
-                statusCode: .emailError,
-                message: "Email is not configured in settings app or Amperfy is not able to send an email.",
-                displayPopup: true
+              NoticeCenter.shared.show(
+                title: "Mail Not Configured",
+                subtitle: "Configure Mail in iOS Settings or export the log instead.",
+                style: .warning
               )
             }
           }

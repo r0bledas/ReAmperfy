@@ -141,7 +141,7 @@ struct CustomHTTPHeadersView: View {
 
 struct CustomHTTPHeadersView_Previews: PreviewProvider {
   static var previews: some View {
-    NavigationView {
+    NavigationStack {
       CustomHTTPHeadersView(headers: ["CF-Access-Client-Id": "abc.access"]) { _ in }
     }
   }

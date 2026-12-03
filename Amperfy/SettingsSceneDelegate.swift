@@ -33,6 +33,8 @@ class SettingsSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
   var window: UIWindow?
 
+  var settingsBridge: AppSettingsBridge?
+
   func scene(
     _ scene: UIScene,
     willConnectTo session: UISceneSession,
@@ -40,9 +42,6 @@ class SettingsSceneDelegate: UIResponder, UIWindowSceneDelegate {
   ) {
     os_log("Settings: willConnectTo", log: self.log, type: .info)
 
-    // Use this method to optionally configure and attach the UIWindow `window` to the provided UIWindowScene `scene`.
-    // If using a storyboard, the `window` property will automatically be initialized and attached to the scene.
-    // This delegate does not imply the connecting scene or session are new (see `application:configurationForConnectingSceneSession` instead).
     guard let windowScene = scene as? UIWindowScene else { return }
 
     appDelegate.settingsSceneSession = session
@@ -51,7 +50,14 @@ class SettingsSceneDelegate: UIResponder, UIWindowSceneDelegate {
     appDelegate.applyTextSize()
     window?.backgroundColor = .clear
 
-    window?.rootViewController = SettingsHostVC(isForOwnWindow: true)
+    let themeState = AppThemeState.shared ?? AppThemeState()
+    let bridge = AppSettingsBridge(themeState: themeState)
+    self.settingsBridge = bridge
+    let rootView = SettingsTabView()
+      .environmentObject(bridge.settings)
+      .environment(themeState)
+      .environment(\.managedObjectContext, appDelegate.storage.main.context)
+    window?.rootViewController = UIHostingController(rootView: rootView)
     // This line is important to guarantee that the fullscreen option is not enabled after switching a tab
     window?.windowScene?.sizeRestrictions?.allowsFullScreen = false
     window?.windowScene?.title = windowSettingsTitle
@@ -76,6 +82,7 @@ class SettingsSceneDelegate: UIResponder, UIWindowSceneDelegate {
     // Release any resources associated with this scene that can be re-created the next time the scene connects.
     // The scene may re-connect later, as its session was not neccessarily discarded (see `application:didDiscardSceneSessions` instead).
     os_log("Settings: sceneDidDisconnect", log: self.log, type: .info)
+    settingsBridge = nil
   }
 
   func sceneDidBecomeActive(_ scene: UIScene) {

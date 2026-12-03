@@ -53,7 +53,7 @@ class MiniPlayerSceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     windowScene.title = Self.sceneTitle
 
-    window?.rootViewController = PopupPlayerVC()
+    window?.rootViewController = UIHostingController(rootView: StandaloneMiniPlayerView())
     window?.makeKeyAndVisible()
   }
 

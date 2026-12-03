@@ -21,31 +21,9 @@
 
 import AmperfyKit
 import Foundation
-import MarqueeLabel
 import os.log
 import SwiftUI
 import UIKit
-
-extension MarqueeLabel {
-  func applyAmperfyStyle() {
-    if trailingBuffer != 30.0 {
-      trailingBuffer = 30.0
-    }
-    if leadingBuffer != 0.0 {
-      leadingBuffer = 0.0
-    }
-    if animationDelay != 2.0 {
-      animationDelay = 2.0
-    }
-    if type != .continuous {
-      type = .continuous
-    }
-    speed = .rate(30.0)
-    if fadeLength != 10.0 {
-      fadeLength = 10.0
-    }
-  }
-}
 
 extension UIColor {
   static let hardLabelColor = UIColor(named: "hardLabelColor")
@@ -555,26 +533,4 @@ extension Notification.Name {
 extension UIViewController {
   @objc
   var sceneTitle: String? { nil }
-
-  func extendSafeAreaToAccountForMiniPlayer() {
-    guard let hostVC = AppDelegate.mainWindowHostVC else { return }
-    additionalSafeAreaInsets = UIEdgeInsets(
-      top: 0,
-      left: 0,
-      bottom: hostVC.getSafeAreaExtension(),
-      right: 0
-    )
-  }
-}
-
-extension UISearchBar {
-  /// Whether the list is limited to cached entries. Mac Catalyst has no scope bar
-  /// (see `configureSearchController`), so offline mode alone decides there.
-  @MainActor
-  var isCachedScopeSelected: Bool {
-    if scopeButtonTitles?.count ?? 0 > 1 {
-      return selectedScopeButtonIndex == 1
-    }
-    return appDelegate.storage.settings.user.isOfflineMode
-  }
 }

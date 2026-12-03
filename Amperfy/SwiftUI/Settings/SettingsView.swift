@@ -25,6 +25,8 @@ import SwiftUI
 // MARK: - SettingsView
 
 struct SettingsView: View {
+  var onDismiss: (() -> ())? = nil
+
   @EnvironmentObject
   private var settings: Settings
 
@@ -124,6 +126,13 @@ struct SettingsView: View {
       NavigationStack {
         list
           .navigationTitle("Settings")
+          .toolbar {
+            if let onDismiss {
+              ToolbarItem(placement: .confirmationAction) {
+                Button("Done", action: onDismiss)
+              }
+            }
+          }
           // All pushes in this stack must be value based. Mixing view based links
           // (NavigationLink(destination:)) with the value based links of the sub pages
           // results in a navigation loop.

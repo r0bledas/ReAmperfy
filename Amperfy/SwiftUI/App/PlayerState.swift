@@ -1,0 +1,382 @@
+//
+//  PlayerState.swift
+//  Amperfy
+//
+//  Created by ReAmperfy on 2026-12-03.
+//
+//  This program is free software: you can redistribute it and/or modify
+//  it under the terms of the GNU General Public License as published by
+//  the Free Software Foundation, either version 3 of the License, or
+//  (at your option) any later version.
+//
+
+import AmperfyKit
+import CoreMedia
+import Foundation
+import Observation
+import UIKit
+
+@MainActor
+@Observable
+final class PlayerState: NSObject, MusicPlayable {
+  let player: PlayerFacade
+
+  private(set) var currentlyPlaying: AbstractPlayable?
+  private(set) var isPlaying = false
+  private(set) var elapsedTime: Double = 0
+  private(set) var duration: Double = 0
+  private(set) var isShuffle = false
+  private(set) var repeatMode: RepeatMode = .off
+  private(set) var playbackRate: PlaybackRate = .one
+  private(set) var playerMode: PlayerMode = .music
+  private(set) var contextName = ""
+  private(set) var currentRadioNowPlaying: RadioNowPlayingInfo?
+  private(set) var playType: PlayType?
+  private(set) var activeStreamingBitrate: StreamingMaxBitratePreference?
+  private(set) var activeTranscodingFormat: StreamingFormatPreference?
+  private(set) var volume: Float = 1.0
+  private(set) var isAutoplayEnabled = false
+  private(set) var isFavorite = false
+  private(set) var currentRating = 0
+
+  private(set) var prevQueue: [AbstractPlayable] = []
+  private(set) var userQueue: [AbstractPlayable] = []
+  private(set) var nextQueue: [AbstractPlayable] = []
+
+  private(set) var artworkRevision = 0
+  var isLyricsActive = false {
+    didSet {
+      if isLyricsActive {
+        currentLyricsTime = CMTime(seconds: elapsedTime, preferredTimescale: 1000)
+      }
+    }
+  }
+  private(set) var currentLyricsTime: CMTime = .zero
+
+  init(player: PlayerFacade) {
+    self.player = player
+    super.init()
+    player.addNotifier(notifier: self)
+    syncAll()
+    syncQueues()
+  }
+
+  func syncAll() {
+    currentlyPlaying = player.currentlyPlaying
+    isPlaying = player.isPlaying
+    elapsedTime = player.elapsedTime
+    duration = player.duration
+    isShuffle = player.isShuffle
+    repeatMode = player.repeatMode
+    playbackRate = player.playbackRate
+    playerMode = player.playerMode
+    contextName = player.contextName
+    currentRadioNowPlaying = player.currentRadioNowPlaying
+    playType = player.playType
+    activeStreamingBitrate = player.activeStreamingBitrate
+    activeTranscodingFormat = player.activeTranscodingFormat
+    volume = player.volume
+    isAutoplayEnabled = AmperKit.shared.storage.settings.user.isAutoplayEnabled
+    isFavorite = player.currentlyPlaying?.isFavorite ?? false
+    currentRating = player.currentlyPlaying?.rating ?? 0
+  }
+
+  func syncQueues() {
+    prevQueue = player.getAllPrevQueueItems()
+    userQueue = player.getAllUserQueueItems()
+    nextQueue = player.getAllNextQueueItems()
+  }
+
+  func refreshCurrentMetadata() {
+    isFavorite = player.currentlyPlaying?.isFavorite ?? false
+    currentRating = player.currentlyPlaying?.rating ?? 0
+  }
+
+  // MARK: - Computed Display Helpers
+
+  var displayTitle: String {
+    guard let playable = currentlyPlaying else {
+      return playerMode == .music ? "Not Playing" : "No Podcast Playing"
+    }
+    if playable.isRadio, let radioInfo = currentRadioNowPlaying, !radioInfo.isEmpty {
+      return radioInfo.title
+    }
+    return playable.title
+  }
+
+  var displaySubtitle: String {
+    guard let playable = currentlyPlaying else {
+      return ""
+    }
+    if playable.isRadio {
+      if let radioInfo = currentRadioNowPlaying, !radioInfo.isEmpty {
+        return radioInfo.artist.isEmpty ? playable.title : radioInfo.artist
+      }
+      return playable.title
+    }
+    return playable.creatorName
+  }
+
+  var displayAlbum: String? {
+    guard let playable = currentlyPlaying else { return nil }
+    if playable.isRadio {
+      return playable.title
+    }
+    return playable.asSong?.album?.name
+  }
+
+  var isLiveRadio: Bool {
+    currentlyPlaying?.isRadio ?? false
+  }
+
+  var isFavoritable: Bool {
+    currentlyPlaying?.isFavoritable ?? false
+  }
+
+  var isRateable: Bool {
+    currentlyPlaying?.isRateable ?? false
+  }
+
+  var audioQualitySummary: String? {
+    guard let playable = currentlyPlaying else { return nil }
+    var parts: [String] = []
+    if let contentType = playable.fileContentType ?? playable.contentType, !contentType.isEmpty {
+      let shortCodec = contentType
+        .replacingOccurrences(of: "audio/", with: "")
+        .replacingOccurrences(of: "x-", with: "")
+        .uppercased()
+      parts.append(shortCodec)
+    }
+    if let playType {
+      switch playType {
+      case .cache:
+        if playable.bitrate > 0 {
+          let kbps = playable.bitrate >= 1000 ? playable.bitrate / 1000 : playable.bitrate
+          parts.append("\(kbps) kbps")
+        }
+        parts.append("Downloaded")
+      case .stream:
+        if let bitrate = activeStreamingBitrate, bitrate != .noLimit {
+          parts.append("\(bitrate.rawValue) kbps")
+        } else if playable.bitrate > 0 {
+          let kbps = playable.bitrate >= 1000 ? playable.bitrate / 1000 : playable.bitrate
+          parts.append("\(kbps) kbps")
+        }
+        if let format = activeTranscodingFormat, !format.shortInfo.isEmpty {
+          parts.append(format.shortInfo)
+        }
+        parts.append("Stream")
+      }
+    }
+    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
+  // MARK: - Transport Actions
+
+  func togglePlayPause() {
+    player.togglePlayPause()
+    isPlaying = player.isPlaying
+  }
+
+  func playNext() {
+    player.playNext()
+  }
+
+  func playPreviousOrReplay() {
+    player.playPreviousOrReplay()
+  }
+
+  func skipForward() {
+    player.skipForward(interval: player.skipForwardInterval)
+  }
+
+  func skipBackward() {
+    player.skipBackward(interval: player.skipBackwardInterval)
+  }
+
+  func seek(to seconds: Double) {
+    elapsedTime = seconds
+    if isLyricsActive {
+      currentLyricsTime = CMTime(seconds: seconds, preferredTimescale: 1000)
+    }
+    player.seek(toSecond: seconds)
+  }
+
+  func toggleShuffle() {
+    player.toggleShuffle()
+    isShuffle = player.isShuffle
+    syncQueues()
+  }
+
+  func cycleRepeatMode() {
+    player.setRepeatMode(player.repeatMode.nextMode)
+    repeatMode = player.repeatMode
+  }
+
+  func setRepeatMode(_ mode: RepeatMode) {
+    player.setRepeatMode(mode)
+    repeatMode = player.repeatMode
+  }
+
+  func setPlaybackRate(_ rate: PlaybackRate) {
+    player.setPlaybackRate(rate)
+    playbackRate = player.playbackRate
+  }
+
+  func togglePlayerMode() {
+    player.setPlayerMode(player.playerMode.nextMode)
+    syncAll()
+    syncQueues()
+  }
+
+  func setPlayerMode(_ mode: PlayerMode) {
+    player.setPlayerMode(mode)
+    syncAll()
+    syncQueues()
+  }
+
+  func toggleAutoplay() {
+    AmperKit.shared.storage.settings.user.isAutoplayEnabled.toggle()
+    isAutoplayEnabled = AmperKit.shared.storage.settings.user.isAutoplayEnabled
+  }
+
+  func setVolume(_ newVolume: Float) {
+    player.volume = newVolume
+    volume = player.volume
+  }
+
+  func play(context: PlayContext) {
+    player.play(context: context)
+  }
+
+  func playShuffled(context: PlayContext) {
+    player.playShuffled(context: context)
+  }
+
+  func play(playerIndex: PlayerIndex) {
+    player.play(playerIndex: playerIndex)
+  }
+
+  func removePlayable(at index: PlayerIndex) {
+    player.removePlayable(at: index)
+    syncQueues()
+  }
+
+  func movePlayable(from: PlayerIndex, to: PlayerIndex) {
+    player.movePlayable(from: from, to: to)
+    syncQueues()
+  }
+
+  func clearUserQueue() {
+    player.clearUserQueue()
+    syncQueues()
+  }
+
+  func clearContextQueue() {
+    player.clearContextQueue()
+    syncAll()
+    syncQueues()
+  }
+
+  func clearQueues() {
+    player.clearQueues()
+    syncAll()
+    syncQueues()
+  }
+
+  func toggleCurrentFavorite() async {
+    guard let playable = currentlyPlaying,
+          playable.isFavoritable,
+          let account = playable.account,
+          AmperKit.shared.storage.settings.user.isOnlineMode
+    else { return }
+    do {
+      try await playable.remoteToggleFavorite(
+        syncer: AmperKit.shared.getMeta(account.info).librarySyncer
+      )
+      isFavorite = playable.isFavorite
+      AppThemeState.shared?.notifyEntityMutation()
+      Haptics.light.vibrate(isHapticsEnabled: AmperKit.shared.storage.settings.user.isHapticsEnabled)
+    } catch {
+      AmperKit.shared.eventLogger.report(topic: "Toggle Favorite", error: error, displayPopup: false)
+      NoticeCenter.shared.show(title: "Couldn't update favorite", style: .error)
+    }
+  }
+
+  func setCurrentRating(_ rating: Int) async {
+    guard let song = currentlyPlaying?.asSong,
+          let account = song.account,
+          AmperKit.shared.storage.settings.user.isOnlineMode
+    else { return }
+    do {
+      try await AmperKit.shared.getMeta(account.info).librarySyncer.setRating(
+        song: song,
+        rating: rating
+      )
+      currentRating = song.rating
+      AppThemeState.shared?.notifyEntityMutation()
+      Haptics.light.vibrate(isHapticsEnabled: AmperKit.shared.storage.settings.user.isHapticsEnabled)
+    } catch {
+      AmperKit.shared.eventLogger.report(topic: "Song Rating", error: error, displayPopup: false)
+      NoticeCenter.shared.show(title: "Couldn't update rating", style: .error)
+    }
+  }
+
+  // MARK: - MusicPlayable
+
+  func didStartPlayingFromBeginning() {
+    syncAll()
+    syncQueues()
+  }
+
+  func didStartPlaying() {
+    syncAll()
+    syncQueues()
+  }
+
+  func didPause() {
+    isPlaying = false
+  }
+
+  func didStopPlaying() {
+    syncAll()
+    syncQueues()
+  }
+
+  func didElapsedTimeChange() {
+    elapsedTime = player.elapsedTime
+    duration = player.duration
+  }
+
+  func didLyricsTimeChange(time: CMTime) {
+    guard isLyricsActive else { return }
+    currentLyricsTime = time
+  }
+
+  func didPlaylistChange() {
+    syncQueues()
+    contextName = player.contextName
+    playerMode = player.playerMode
+  }
+
+  func didArtworkChange() {
+    artworkRevision &+= 1
+  }
+
+  func didNowPlayingInfoChange() {
+    currentRadioNowPlaying = player.currentRadioNowPlaying
+  }
+
+  func didShuffleChange() {
+    isShuffle = player.isShuffle
+    syncQueues()
+  }
+
+  func didRepeatChange() {
+    repeatMode = player.repeatMode
+  }
+
+  func didPlaybackRateChange() {
+    playbackRate = player.playbackRate
+  }
+}

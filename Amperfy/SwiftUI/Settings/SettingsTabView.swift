@@ -51,7 +51,7 @@ struct SettingsTabView: View {
             ? Color.accentColor
             : Color.clear
         )
-        .cornerRadius(8)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
         .contentShape(Rectangle())
         .onTapGesture { selectedMenu = menuElement }
       }
