@@ -518,6 +518,12 @@ extension UIDevice.BatteryState {
   }
 }
 
+extension String {
+  var isHyperTextProtocolProvided: Bool {
+    hasPrefix("https://") || hasPrefix("http://")
+  }
+}
+
 /// This fixes in swiftui mutliple picker views side by side to overlapp their touch areas
 /// This is effective in addition to use .clipped() which only fixes the overlapping area visually
 extension UIPickerView {
