@@ -60,7 +60,7 @@ struct LyricsPlayerView: View {
                 let isActive = !lyrics.synced || !isTrackingCurrentSong || idx == activeLineIndex
                 Text(line.value.isEmpty ? "♪" : line.value)
                   .font(.title3.weight(isActive ? .bold : .semibold))
-                  .foregroundStyle(isActive ? .primary : .secondary.opacity(0.65))
+                  .foregroundStyle(isActive ? Color.primary : Color.secondary.opacity(0.65))
                   .frame(maxWidth: .infinity, alignment: .leading)
                   .contentShape(Rectangle())
                   .id(idx)
