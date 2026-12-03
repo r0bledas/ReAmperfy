@@ -1299,6 +1299,18 @@
 		5086F87322384A4300546F5A /* Api */ = {
 			isa = PBXGroup;
 			children = (
+				5086F87A22397B8400546F5A /* BackendApi.swift */,
+				500B2B302249607B00D14EF4 /* BackendProxy.swift */,
+				50CDF201264BB1C000F83EF6 /* EventLogger.swift */,
+				5077F954222C58A10099CA91 /* GenericXmlParser.swift */,
+				50BA92EE21CBF45D00E5901D /* LoginCredentials.swift */,
+				509A7D8128059A0D009791D1 /* BackgroundLibrarySyncer.swift */,
+				5040B2C5269D947F00911451 /* BackgroundFetchTriggeredSyncer.swift */,
+				5086F87422384B5500546F5A /* Subsonic */,
+				50BA92F321CC29D600E5901D /* Ampache */,
+				509A7D832806A232009791D1 /* AutoDownloadLibrarySyncer.swift */,
+				50ED756528CBC5D200E5D347 /* LibrarySyncerProxy.swift */,
+				504262A42BF48ADF00B5EF38 /* CommonLibrarySyncer.swift */,
 			);
 			path = Api;
 			sourceTree = "<group>";
@@ -1931,6 +1943,32 @@
 				AA9ECF697434DB422F815F9C /* SearchViewModel.swift */,
 			);
 			path = Search;
+			sourceTree = "<group>";
+		};
+		50BA92F321CC29D600E5901D /* Ampache */ = {
+			isa = PBXGroup;
+			children = (
+				5086F87C22397B9A00546F5A /* AmpacheApi.swift */,
+				5083861B21C828E200C4BB32 /* AmpacheXmlServerApi.swift */,
+				50BA930121D1019B00E5901D /* AmpacheLibrarySyncer.swift */,
+				50C16C3121EA77C700F086F0 /* AmpacheArtworkDownloadDelegate.swift */,
+				50BA930721D75C5600E5901D /* AuthentificationHandshake.swift */,
+				501267B8264C187600E13F08 /* AmpacheXmlParser.swift */,
+				5083861921C827E600C4BB32 /* AuthParserDelegate.swift */,
+				50381FD02D8F1623002DD0E7 /* IDsParserDelegate.swift */,
+				509001C227182A4700A8056D /* CatalogParserDelegate.swift */,
+				507361C72632AB08005F151D /* GenreParserDelegate.swift */,
+				50BA92ED21CBF45D00E5901D /* ArtistParserDelegate.swift */,
+				50BA92EC21CBF45D00E5901D /* AlbumParserDelegate.swift */,
+				50A85EEE2689C77F00FB3E31 /* PlayableParserDelegate.swift */,
+				5083862021C97A1C00C4BB32 /* SongParserDelegate.swift */,
+				5020402F2202341500ED48A3 /* PlaylistParserDelegate.swift */,
+				502040332203865400ED48A3 /* PlaylistSongsParserDelegate.swift */,
+				501A7D3A2680A9680055A51B /* PodcastParserDelegate.swift */,
+				501A7D4A2681E6DD0055A51B /* PodcastEpisodeParserDelegate.swift */,
+				50CEC6462D1F405500D0E696 /* RadioParserDelegate.swift */,
+			);
+			path = Ampache;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
