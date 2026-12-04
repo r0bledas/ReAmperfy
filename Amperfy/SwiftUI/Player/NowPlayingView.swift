@@ -206,56 +206,47 @@ struct NowPlayingView: View {
 
   // MARK: - Ambient Background
 
+  private var activePalette: ArtworkPalette {
+    if let path = currentArtworkPath, let cached = ArtworkImageCache.shared.cachedPalette(for: path) {
+      return cached
+    }
+    return palette
+  }
+
   @ViewBuilder
   private var ambientBackground: some View {
     if reduceTransparency {
       Color(.systemBackground).ignoresSafeArea()
     } else {
-      GeometryReader { geo in
-        ZStack {
-          MeshGradient(
-            width: 3,
-            height: 3,
-            points: [
-              .init(0.0, 0.0), .init(0.5, 0.0), .init(1.0, 0.0),
-              .init(0.0, 0.5), .init(0.55, 0.45), .init(1.0, 0.5),
-              .init(0.0, 1.0), .init(0.5, 1.0), .init(1.0, 1.0),
-            ],
-            colors: [
-              palette.deep, palette.primary, palette.secondary,
-              palette.primary, palette.highlight, palette.deep,
-              palette.secondary, palette.deep, Color.black.opacity(0.92),
-            ]
-          )
+      let current = activePalette
+      ZStack {
+        MeshGradient(
+          width: 3,
+          height: 3,
+          points: [
+            .init(0.0, 0.0), .init(0.5, 0.0), .init(1.0, 0.0),
+            .init(0.0, 0.5), .init(0.55, 0.45), .init(1.0, 0.5),
+            .init(0.0, 1.0), .init(0.5, 1.0), .init(1.0, 1.0),
+          ],
+          colors: [
+            current.deep, current.primary, current.secondary,
+            current.primary, current.highlight, current.deep,
+            current.secondary, current.deep, Color.black.opacity(0.92),
+          ]
+        )
 
-          if let playable = playerState.currentlyPlaying {
-            EntityArtworkView(entity: playable, cornerRadius: 0)
-              .id(currentArtworkPath ?? "none")
-              .transition(.opacity)
-              .scaledToFill()
-              .frame(width: geo.size.width, height: geo.size.height)
-              .clipped()
-              .saturation(1.65)
-              .blur(radius: 64)
-              .opacity(0.32)
-          }
-
-          LinearGradient(
-            colors: [
-              Color.black.opacity(0.18),
-              Color.black.opacity(0.32),
-              Color.black.opacity(0.56),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-          )
-        }
-        .frame(width: geo.size.width, height: geo.size.height)
-        .clipped()
+        LinearGradient(
+          colors: [
+            Color.black.opacity(0.14),
+            Color.black.opacity(0.28),
+            Color.black.opacity(0.52),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
       }
       .ignoresSafeArea()
-      .animation(.easeInOut(duration: 1.65), value: palette)
-      .animation(.easeInOut(duration: 1.65), value: currentArtworkPath)
+      .animation(.easeInOut(duration: 1.65), value: current)
     }
   }
 
@@ -263,6 +254,10 @@ struct NowPlayingView: View {
   private func updatePalette() async {
     guard let path = currentArtworkPath else {
       palette = .fallback
+      return
+    }
+    if let cached = ArtworkImageCache.shared.cachedPalette(for: path) {
+      palette = cached
       return
     }
     if let extracted = await ArtworkImageCache.shared.palette(for: path) {

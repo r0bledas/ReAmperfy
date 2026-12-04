@@ -14,7 +14,33 @@ import AVKit
 import SwiftUI
 import UIKit
 
-struct AirPlayRoutePickerView: UIViewRepresentable {
+/// Lightweight wrapper that defers `AVRoutePickerView` instantiation until after
+/// the Now Playing zoom transition settles, preventing CoreAudio IPC stalls and audio chops.
+struct AirPlayRoutePickerView: View {
+  var tintColor: UIColor = .secondaryLabel
+  @State
+  private var isPickerMounted = false
+
+  var body: some View {
+    ZStack {
+      if isPickerMounted {
+        RawAirPlayRoutePickerView(tintColor: tintColor)
+      } else {
+        Image(systemName: "airplayaudio")
+          .font(.system(size: 20, weight: .medium))
+          .foregroundStyle(.secondary)
+      }
+    }
+    .task {
+      guard !isPickerMounted else { return }
+      try? await Task.sleep(for: .milliseconds(320))
+      guard !Task.isCancelled else { return }
+      isPickerMounted = true
+    }
+  }
+}
+
+private struct RawAirPlayRoutePickerView: UIViewRepresentable {
   var tintColor: UIColor = .secondaryLabel
   @Environment(AppThemeState.self)
   private var themeState

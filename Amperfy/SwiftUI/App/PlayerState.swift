@@ -377,6 +377,7 @@ final class PlayerState: NSObject, MusicPlayable {
     if let song = currentlyPlaying?.asSong {
       PlayHistoryStore.shared.record(song: song)
     }
+    prewarmCurrentArtworkPalette()
     ensureNonstopQueueIfNeeded()
   }
 
@@ -386,7 +387,24 @@ final class PlayerState: NSObject, MusicPlayable {
     if let song = currentlyPlaying?.asSong {
       PlayHistoryStore.shared.record(song: song)
     }
+    prewarmCurrentArtworkPalette()
     ensureNonstopQueueIfNeeded()
+  }
+
+  private func prewarmCurrentArtworkPalette() {
+    guard let playable = currentlyPlaying else { return }
+    let accounts = AmperKit.shared.storage.settings.accounts
+    let pref: ArtworkDisplayPreference
+    if let accountInfo = playable.account?.info {
+      pref = accounts.getSetting(accountInfo).read.artworkDisplayPreference
+    } else {
+      pref = accounts.activeSetting.read.artworkDisplayPreference
+    }
+    let path = playable.imagePath(setting: pref) ?? playable.asSong?.album?.imagePath(setting: pref)
+    guard let path, ArtworkImageCache.shared.cachedPalette(for: path) == nil else { return }
+    Task { @MainActor in
+      _ = await ArtworkImageCache.shared.palette(for: path)
+    }
   }
 
   private func ensureNonstopQueueIfNeeded() {

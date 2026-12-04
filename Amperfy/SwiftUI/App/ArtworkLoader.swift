@@ -51,6 +51,10 @@ final class ArtworkImageCache {
     cache.object(forKey: path as NSString)
   }
 
+  func cachedPalette(for path: String) -> ArtworkPalette? {
+    paletteCache[path]
+  }
+
   func loadImage(at path: String) async -> UIImage? {
     if let cached = cache.object(forKey: path as NSString) {
       return cached
