@@ -72,6 +72,64 @@ enum SearchCategory: String, CaseIterable, Identifiable, Codable, Sendable {
   static let defaultOrder: [SearchCategory] = [.songs, .playlists, .albums, .artists]
 }
 
+enum PlayHistoryRetentionMode: String, CaseIterable, Identifiable, Codable, Sendable {
+  case songCount
+  case duration
+  case unlimited
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .songCount: "Number of Songs"
+    case .duration: "Time Period"
+    case .unlimited: "Keep Forever"
+    }
+  }
+}
+
+enum PlayHistoryDurationUnit: String, CaseIterable, Identifiable, Codable, Sendable {
+  case days
+  case weeks
+  case months
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .days: "Days"
+    case .weeks: "Weeks"
+    case .months: "Months"
+    }
+  }
+
+  func singularOrPlural(_ value: Int) -> String {
+    switch self {
+    case .days: value == 1 ? "day" : "days"
+    case .weeks: value == 1 ? "week" : "weeks"
+    case .months: value == 1 ? "month" : "months"
+    }
+  }
+}
+
+struct PlayHistoryRetentionPolicy: Equatable, Codable, Sendable {
+  var mode: PlayHistoryRetentionMode = .songCount
+  var songCount: Int = 250
+  var durationValue: Int = 30
+  var durationUnit: PlayHistoryDurationUnit = .days
+
+  var summary: String {
+    switch mode {
+    case .songCount:
+      return "\(songCount.formatted()) songs"
+    case .duration:
+      return "\(durationValue) \(durationUnit.singularOrPlural(durationValue))"
+    case .unlimited:
+      return "Unlimited"
+    }
+  }
+}
+
 final class Settings: ObservableObject {
   @Published
   var isOfflineMode = false
@@ -172,4 +230,10 @@ final class Settings: ObservableObject {
   var isShowDownloadedSearchScope = false
   @Published
   var searchCategoryOrder: [SearchCategory] = SearchCategory.defaultOrder
+  @Published
+  var isGlobalButtonHapticsEnabled = true
+  @Published
+  var homeShortcuts: [LibraryDisplayType] = [.songs]
+  @Published
+  var playHistoryPolicy = PlayHistoryRetentionPolicy()
 }

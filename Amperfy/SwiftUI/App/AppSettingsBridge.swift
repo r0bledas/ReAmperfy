@@ -47,6 +47,9 @@ final class AppThemeState {
   var isShowAdvancedQueueActions = false
   var isShowDownloadedSearchScope = false
   var searchCategoryOrder: [SearchCategory] = SearchCategory.defaultOrder
+  var isGlobalButtonHapticsEnabled = true
+  var homeShortcuts: [LibraryDisplayType] = [.songs]
+  var playHistoryPolicy = PlayHistoryRetentionPolicy()
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
@@ -99,6 +102,9 @@ final class AppThemeState {
     isShowAdvancedQueueActions = UserDefaults.standard.bool(forKey: AppSettingsBridge.showAdvancedQueueActionsKey)
     isShowDownloadedSearchScope = UserDefaults.standard.bool(forKey: AppSettingsBridge.showDownloadedSearchScopeKey)
     searchCategoryOrder = AppSettingsBridge.loadSearchCategoryOrder()
+    isGlobalButtonHapticsEnabled = UserDefaults.standard.object(forKey: AppSettingsBridge.globalButtonHapticsKey) as? Bool ?? true
+    homeShortcuts = AppSettingsBridge.loadHomeShortcuts()
+    playHistoryPolicy = AppSettingsBridge.loadPlayHistoryPolicy()
     isAutoplayEnabled = user.isAutoplayEnabled
     if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
@@ -129,6 +135,35 @@ final class AppSettingsBridge: NSObject {
   static let showAdvancedQueueActionsKey = "reamperfy.showAdvancedQueueActions"
   static let showDownloadedSearchScopeKey = "reamperfy.showDownloadedSearchScope"
   static let searchCategoryOrderKey = "reamperfy.searchCategoryOrder"
+  static let globalButtonHapticsKey = "reamperfy.globalButtonHaptics"
+  static let homeShortcutsKey = "reamperfy.homeShortcuts"
+  static let playHistoryPolicyKey = "reamperfy.playHistoryPolicy"
+
+  static func loadHomeShortcuts() -> [LibraryDisplayType] {
+    guard let raw = UserDefaults.standard.array(forKey: homeShortcutsKey) as? [Int] else {
+      return [.songs]
+    }
+    return raw.compactMap { LibraryDisplayType(rawValue: $0) }
+  }
+
+  static func saveHomeShortcuts(_ shortcuts: [LibraryDisplayType]) {
+    UserDefaults.standard.set(shortcuts.map(\.rawValue), forKey: homeShortcutsKey)
+  }
+
+  static func loadPlayHistoryPolicy() -> PlayHistoryRetentionPolicy {
+    guard let data = UserDefaults.standard.data(forKey: playHistoryPolicyKey),
+          let decoded = try? JSONDecoder().decode(PlayHistoryRetentionPolicy.self, from: data)
+    else {
+      return PlayHistoryRetentionPolicy()
+    }
+    return decoded
+  }
+
+  static func savePlayHistoryPolicy(_ policy: PlayHistoryRetentionPolicy) {
+    if let data = try? JSONEncoder().encode(policy) {
+      UserDefaults.standard.set(data, forKey: playHistoryPolicyKey)
+    }
+  }
 
   static func loadSearchCategoryOrder() -> [SearchCategory] {
     guard let raw = UserDefaults.standard.stringArray(forKey: searchCategoryOrderKey) else {
@@ -584,6 +619,34 @@ final class AppSettingsBridge: NSObject {
         themeState.searchCategoryOrder = newValue
       }
       .store(in: &cancellables)
+
+    settings.$isGlobalButtonHapticsEnabled
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.globalButtonHapticsKey)
+        themeState.isGlobalButtonHapticsEnabled = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$homeShortcuts
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        Self.saveHomeShortcuts(newValue)
+        themeState.homeShortcuts = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$playHistoryPolicy
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        Self.savePlayHistoryPolicy(newValue)
+        themeState.playHistoryPolicy = newValue
+        PlayHistoryStore.shared.applyPolicy(newValue)
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -628,6 +691,9 @@ final class AppSettingsBridge: NSObject {
     settings.isShowAdvancedQueueActions = UserDefaults.standard.bool(forKey: Self.showAdvancedQueueActionsKey)
     settings.isShowDownloadedSearchScope = UserDefaults.standard.bool(forKey: Self.showDownloadedSearchScopeKey)
     settings.searchCategoryOrder = Self.loadSearchCategoryOrder()
+    settings.isGlobalButtonHapticsEnabled = UserDefaults.standard.object(forKey: Self.globalButtonHapticsKey) as? Bool ?? true
+    settings.homeShortcuts = Self.loadHomeShortcuts()
+    settings.playHistoryPolicy = Self.loadPlayHistoryPolicy()
     if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
       settings.nonstopPlaybackMode = mode
@@ -668,5 +734,129 @@ final class AppSettingsBridge: NSObject {
   @objc
   private func handleDownloadFinished() {
     themeState.notifyEntityMutation()
+  }
+}
+
+// MARK: - PlayHistoryEntry & PlayHistoryStore
+
+struct PlayHistoryEntry: Identifiable, Codable, Equatable, Sendable {
+  let id: UUID
+  let songID: String
+  let accountIdent: String
+  let title: String
+  let artistName: String
+  let playedAt: Date
+
+  init(
+    id: UUID = UUID(),
+    songID: String,
+    accountIdent: String,
+    title: String,
+    artistName: String,
+    playedAt: Date = Date()
+  ) {
+    self.id = id
+    self.songID = songID
+    self.accountIdent = accountIdent
+    self.title = title
+    self.artistName = artistName
+    self.playedAt = playedAt
+  }
+}
+
+@MainActor
+@Observable
+final class PlayHistoryStore {
+  static let shared = PlayHistoryStore()
+
+  private(set) var entries: [PlayHistoryEntry] = []
+  private var lastRecordedSongID: String?
+  private var lastRecordedDate: Date?
+
+  private var fileURL: URL {
+    let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+      ?? FileManager.default.temporaryDirectory
+    try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+    return base.appendingPathComponent("reamperfy_play_history.json")
+  }
+
+  private init() {
+    load()
+    applyPolicy(AppSettingsBridge.loadPlayHistoryPolicy())
+  }
+
+  func record(song: Song) {
+    let now = Date()
+    if lastRecordedSongID == song.id,
+       let lastDate = lastRecordedDate,
+       now.timeIntervalSince(lastDate) < 3.0 {
+      return
+    }
+    lastRecordedSongID = song.id
+    lastRecordedDate = now
+
+    let entry = PlayHistoryEntry(
+      songID: song.id,
+      accountIdent: song.account?.info.ident ?? "",
+      title: song.title,
+      artistName: song.creatorName,
+      playedAt: now
+    )
+    entries.insert(entry, at: 0)
+    prune(using: AppThemeState.shared?.playHistoryPolicy ?? AppSettingsBridge.loadPlayHistoryPolicy())
+    save()
+  }
+
+  func applyPolicy(_ policy: PlayHistoryRetentionPolicy) {
+    let before = entries.count
+    prune(using: policy)
+    if entries.count != before {
+      save()
+    }
+  }
+
+  func clear() {
+    entries.removeAll()
+    save()
+  }
+
+  private func prune(using policy: PlayHistoryRetentionPolicy) {
+    switch policy.mode {
+    case .unlimited:
+      return
+    case .songCount:
+      let limit = max(policy.songCount, 1)
+      if entries.count > limit {
+        entries = Array(entries.prefix(limit))
+      }
+    case .duration:
+      let value = max(policy.durationValue, 1)
+      var components = DateComponents()
+      switch policy.durationUnit {
+      case .days: components.day = -value
+      case .weeks: components.day = -(value * 7)
+      case .months: components.month = -value
+      }
+      if let cutoff = Calendar.current.date(byAdding: components, to: Date()) {
+        entries.removeAll { $0.playedAt < cutoff }
+      }
+    }
+  }
+
+  private func load() {
+    guard let data = try? Data(contentsOf: fileURL),
+          let decoded = try? JSONDecoder().decode([PlayHistoryEntry].self, from: data)
+    else { return }
+    entries = decoded
+  }
+
+  private func save() {
+    let snapshot = entries
+    let url = fileURL
+    Task.detached(priority: .utility) {
+      if let data = try? JSONEncoder().encode(snapshot) {
+        try? data.write(to: url, options: .atomic)
+      }
+    }
   }
 }

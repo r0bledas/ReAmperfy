@@ -65,9 +65,15 @@ struct DisplaySettingsView: View {
           SettingsSection(
             content: {
               SettingsCheckBoxRow(title: "Haptic Feedback", isOn: $settings.isHapticsEnabled)
+              if settings.isHapticsEnabled {
+                SettingsCheckBoxRow(
+                  title: "Haptic Feedback on Every Tap",
+                  isOn: $settings.isGlobalButtonHapticsEnabled
+                )
+              }
             },
             footer:
-            "Certain interactions provide haptic feedback. Long pressing to display the details menu will always trigger haptic feedback."
+            "Provide subtle tactile haptic feedback across buttons and controls throughout the app."
           )
         #endif
 

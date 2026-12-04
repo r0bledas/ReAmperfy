@@ -26,6 +26,7 @@ import SwiftUI
 
 struct SettingsView: View {
   var onDismiss: (() -> ())? = nil
+  var embedInNavigationStack: Bool = true
 
   @EnvironmentObject
   private var settings: Settings
@@ -123,7 +124,25 @@ struct SettingsView: View {
       .navigationTitle("General")
       .navigationBarTitleDisplayMode(.inline)
     #else
-      NavigationStack {
+      if embedInNavigationStack {
+        NavigationStack {
+          list
+            .navigationTitle("Settings")
+            .toolbar {
+              if let onDismiss {
+                ToolbarItem(placement: .confirmationAction) {
+                  Button("Done", action: onDismiss)
+                }
+              }
+            }
+            // All pushes in this stack must be value based. Mixing view based links
+            // (NavigationLink(destination:)) with the value based links of the sub pages
+            // results in a navigation loop.
+            .navigationDestination(for: NavigationTarget.self) { item in
+              AnyView(item.view())
+            }
+        }
+      } else {
         list
           .navigationTitle("Settings")
           .toolbar {
@@ -132,12 +151,6 @@ struct SettingsView: View {
                 Button("Done", action: onDismiss)
               }
             }
-          }
-          // All pushes in this stack must be value based. Mixing view based links
-          // (NavigationLink(destination:)) with the value based links of the sub pages
-          // results in a navigation loop.
-          .navigationDestination(for: NavigationTarget.self) { item in
-            AnyView(item.view())
           }
       }
     #endif

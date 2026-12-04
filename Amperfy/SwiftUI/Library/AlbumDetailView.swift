@@ -108,7 +108,7 @@ struct AlbumDetailView: View {
               Task { await EntityActionCoordinator.toggleFavorite(container: album) }
             } label: {
               Image(systemName: album.isFavorite ? "heart.fill" : "heart")
-                .foregroundStyle(album.isFavorite ? .pink : themeState.accentColor)
+                .foregroundStyle(album.isFavorite ? Color.primary : Color.secondary)
             }
             .accessibilityLabel(album.isFavorite ? "Unfavorite Album" : "Favorite Album")
           }

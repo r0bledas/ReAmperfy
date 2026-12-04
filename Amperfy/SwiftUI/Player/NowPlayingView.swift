@@ -337,16 +337,10 @@ struct NowPlayingView: View {
 
   private var subtitleDisplayString: String {
     if let song = playerState.currentlyPlaying?.asSong {
-      var parts: [String] = []
       if let artistName = song.artist?.name, !artistName.isEmpty {
-        parts.append(artistName)
-      } else if !playerState.displaySubtitle.isEmpty {
-        parts.append(playerState.displaySubtitle)
+        return artistName
       }
-      if let albumName = song.album?.name, !albumName.isEmpty {
-        parts.append(albumName)
-      }
-      return parts.joined(separator: " · ")
+      return playerState.displaySubtitle
     }
     if let episode = playerState.currentlyPlaying?.asPodcastEpisode,
        let podcastTitle = episode.podcast?.title, !podcastTitle.isEmpty {
@@ -379,16 +373,14 @@ struct NowPlayingView: View {
       VStack(alignment: .leading, spacing: 2) {
         MarqueeText(text: playerState.displayTitle, font: .subheadline.weight(.semibold), height: 22)
           .foregroundStyle(.primary)
-          .matchedGeometryEffect(id: "heroTitle", in: artworkMorphNamespace, properties: .position)
-          .transition(.identity)
 
         if !subtitleDisplayString.isEmpty {
           MarqueeText(text: subtitleDisplayString, font: .caption, height: 18)
             .foregroundStyle(.secondary)
-            .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
-            .transition(.identity)
         }
       }
+      .matchedGeometryEffect(id: "heroText", in: artworkMorphNamespace, properties: .position)
+      .transition(.identity)
       .onTapGesture {
         withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
           centerMode = .artwork
@@ -403,7 +395,7 @@ struct NowPlayingView: View {
         } label: {
           Image(systemName: playerState.isFavorite ? "heart.fill" : "heart")
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(playerState.isFavorite ? Color.pink : Color.primary.opacity(0.85))
+            .foregroundStyle(playerState.isFavorite ? Color.white : Color.white.opacity(0.65))
             .contentTransition(.identity)
             .frame(width: 38, height: 38)
             .contentShape(Rectangle())
@@ -487,8 +479,6 @@ struct NowPlayingView: View {
       VStack(alignment: .leading, spacing: 3) {
         MarqueeText(text: playerState.displayTitle, font: .title3.bold(), height: 28)
           .foregroundStyle(.primary)
-          .matchedGeometryEffect(id: "heroTitle", in: artworkMorphNamespace, properties: .position)
-          .transition(.identity)
 
         if let song = playerState.currentlyPlaying?.asSong, !subtitleDisplayString.isEmpty {
           Button {
@@ -504,8 +494,6 @@ struct NowPlayingView: View {
               .foregroundStyle(.secondary)
           }
           .buttonStyle(.plain)
-          .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
-          .transition(.identity)
         } else if let episode = playerState.currentlyPlaying?.asPodcastEpisode {
           HStack(spacing: 6) {
             if let podcast = episode.podcast {
@@ -532,15 +520,13 @@ struct NowPlayingView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Episode Details")
           }
-          .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
-          .transition(.identity)
         } else if !playerState.displaySubtitle.isEmpty {
           MarqueeText(text: playerState.displaySubtitle, font: .subheadline, height: 22)
             .foregroundStyle(.secondary)
-            .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
-            .transition(.identity)
         }
       }
+      .matchedGeometryEffect(id: "heroText", in: artworkMorphNamespace, properties: .position)
+      .transition(.identity)
 
       Spacer(minLength: 8)
 
@@ -550,7 +536,7 @@ struct NowPlayingView: View {
         } label: {
           Image(systemName: playerState.isFavorite ? "heart.fill" : "heart")
             .font(.system(size: 24, weight: .semibold))
-            .foregroundStyle(playerState.isFavorite ? Color.pink : Color.primary.opacity(0.85))
+            .foregroundStyle(playerState.isFavorite ? Color.white : Color.white.opacity(0.65))
             .contentTransition(.identity)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
@@ -975,9 +961,20 @@ struct MarqueeText: View {
       }
     }
     .frame(height: height)
+    .onChange(of: text) { _, _ in
+      var noAnim = Transaction()
+      noAnim.disablesAnimations = true
+      withTransaction(noAnim) {
+        offset = 0
+      }
+    }
     .task(id: "\(text)|\(Int(textWidth))|\(Int(containerWidth))|\(reduceMotion)") {
-      offset = 0
-      guard needsScroll, loopDistance > 0 else { return }
+      var noAnim = Transaction()
+      noAnim.disablesAnimations = true
+      withTransaction(noAnim) {
+        offset = 0
+      }
+      guard needsScroll, textWidth > 10, containerWidth > 10, loopDistance > 0 else { return }
       let duration = max(Double(loopDistance) / 32.0, 2.5)
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(1.8))
@@ -987,9 +984,9 @@ struct MarqueeText: View {
         }
         try? await Task.sleep(for: .seconds(duration))
         guard !Task.isCancelled else { break }
-        var noAnim = Transaction()
-        noAnim.disablesAnimations = true
-        withTransaction(noAnim) {
+        var resetTx = Transaction()
+        resetTx.disablesAnimations = true
+        withTransaction(resetTx) {
           offset = 0
         }
       }

@@ -141,6 +141,19 @@ struct PlayerSettingsView: View {
             : "Automatically continue playing related songs or shuffled tracks from your library when a song or queue ends."
         )
 
+        SettingsSection(
+          content: {
+            NavigationLink {
+              PlayHistorySettingsView()
+            } label: {
+              SettingsRow(title: "Play History Retention") {
+                SecondaryText(settings.playHistoryPolicy.summary)
+              }
+            }
+          },
+          footer: "Choose how many played songs or how many days, weeks, or months of listening history to keep on this device."
+        )
+
         // Streaming Format Settings
         SettingsSection(
           content: {
@@ -230,6 +243,195 @@ struct PlayerSettingsView: View {
     .navigationBarTitleDisplayMode(.inline)
     .onAppear {
       appDelegate.userStatistics.visited(.settingsPlayer)
+    }
+  }
+}
+
+// MARK: - PlayHistorySettingsView
+
+struct PlayHistorySettingsView: View {
+  @EnvironmentObject
+  private var settings: Settings
+  @Environment(PlayerState.self)
+  private var playerState
+
+  @State
+  private var customCountText = ""
+  @State
+  private var customDurationText = ""
+  @State
+  private var isShowingClearAlert = false
+
+  private let songPresets = [50, 100, 250, 500, 1000]
+
+  private var historyStore: PlayHistoryStore {
+    PlayHistoryStore.shared
+  }
+
+  var body: some View {
+    Form {
+      Section {
+        Picker("Retention Mode", selection: $settings.playHistoryPolicy.mode) {
+          ForEach(PlayHistoryRetentionMode.allCases) { mode in
+            Text(mode.title).tag(mode)
+          }
+        }
+        .pickerStyle(.segmented)
+      } header: {
+        Text("Keep Play History By")
+      }
+
+      if settings.playHistoryPolicy.mode == .songCount {
+        Section {
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+              ForEach(songPresets, id: \.self) { preset in
+                let isSelected = settings.playHistoryPolicy.songCount == preset
+                Button("\(preset.formatted())") {
+                  settings.playHistoryPolicy.songCount = preset
+                  customCountText = "\(preset)"
+                }
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                  isSelected ? Color.accentColor : Color(.tertiarySystemFill),
+                  in: Capsule()
+                )
+                .buttonStyle(.plain)
+              }
+            }
+            .padding(.vertical, 4)
+          }
+
+          HStack {
+            Text("Custom Songs")
+            Spacer()
+            TextField("Songs", text: $customCountText)
+              .keyboardType(.numberPad)
+              .multilineTextAlignment(.trailing)
+              .frame(width: 96)
+              .onChange(of: customCountText) { _, newValue in
+                let digits = newValue.filter(\.isNumber)
+                if digits != newValue {
+                  customCountText = digits
+                }
+                if let parsed = Int(digits), parsed > 0 {
+                  settings.playHistoryPolicy.songCount = min(parsed, 100_000)
+                }
+              }
+          }
+        } header: {
+          Text("Song Limit")
+        } footer: {
+          Text("Keeps the last \(settings.playHistoryPolicy.songCount.formatted()) songs you played.")
+        }
+      } else if settings.playHistoryPolicy.mode == .duration {
+        Section {
+          HStack {
+            Text("Keep For")
+            Spacer()
+            TextField("Amount", text: $customDurationText)
+              .keyboardType(.numberPad)
+              .multilineTextAlignment(.trailing)
+              .frame(width: 72)
+              .onChange(of: customDurationText) { _, newValue in
+                let digits = newValue.filter(\.isNumber)
+                if digits != newValue {
+                  customDurationText = digits
+                }
+                if let parsed = Int(digits), parsed > 0 {
+                  settings.playHistoryPolicy.durationValue = min(parsed, 999)
+                }
+              }
+
+            Picker("Unit", selection: $settings.playHistoryPolicy.durationUnit) {
+              ForEach(PlayHistoryDurationUnit.allCases) { unit in
+                Text(unit.title).tag(unit)
+              }
+            }
+            .labelsHidden()
+          }
+        } header: {
+          Text("Time Window")
+        } footer: {
+          Text("Automatically removes history older than \(settings.playHistoryPolicy.summary).")
+        }
+      } else {
+        Section {
+          Text("All played songs are kept indefinitely on this device.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+      }
+
+      Section {
+        HStack {
+          Text("Stored Entries")
+          Spacer()
+          Text(historyStore.entries.count.formatted())
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
+        }
+
+        if !historyStore.entries.isEmpty {
+          Button("Clear Play History", role: .destructive) {
+            isShowingClearAlert = true
+          }
+        }
+      } header: {
+        Text("Storage")
+      }
+
+      if !historyStore.entries.isEmpty {
+        Section("Recent History") {
+          ForEach(historyStore.entries.prefix(50)) { entry in
+            Button {
+              playEntry(entry)
+            } label: {
+              HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(entry.title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                  Text(entry.artistName)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(entry.playedAt, style: .relative)
+                  .font(.caption2)
+                  .foregroundStyle(.tertiary)
+              }
+            }
+          }
+        }
+      }
+    }
+    .navigationTitle("Play History")
+    .navigationBarTitleDisplayMode(.inline)
+    .onAppear {
+      customCountText = "\(settings.playHistoryPolicy.songCount)"
+      customDurationText = "\(settings.playHistoryPolicy.durationValue)"
+    }
+    .alert("Clear Play History?", isPresented: $isShowingClearAlert) {
+      Button("Clear", role: .destructive) {
+        historyStore.clear()
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("This removes all saved play history entries from this device.")
+    }
+  }
+
+  private func playEntry(_ entry: PlayHistoryEntry) {
+    guard let accountInfo = settings.activeAccountInfo else { return }
+    let account = appDelegate.storage.main.library.getAccount(info: accountInfo)
+    if let song = appDelegate.storage.main.library.getSong(for: account, id: entry.songID) {
+      EntityActionCoordinator.play(container: song, playerState: playerState)
     }
   }
 }

@@ -113,7 +113,8 @@ struct SearchView: View {
         set: { viewModel?.query = $0 }
       ),
       isPresented: $isSearchPresented,
-      prompt: "Songs, Playlists, Albums, Artists"
+      placement: .navigationBarDrawer(displayMode: .always),
+      prompt: "Search..."
     )
     .submitLabel(.done)
     .searchScopes(

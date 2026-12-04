@@ -118,7 +118,7 @@ struct SongRowView: View {
         } label: {
           Image(systemName: song.isFavorite ? "heart.fill" : "heart")
             .font(.subheadline)
-            .foregroundStyle(song.isFavorite ? Color.pink : Color.secondary)
+            .foregroundStyle(song.isFavorite ? Color.primary : Color.secondary)
             .frame(width: 30, height: 30)
             .contentShape(Rectangle())
         }
@@ -127,7 +127,7 @@ struct SongRowView: View {
       } else if song.isFavorite {
         Image(systemName: "heart.fill")
           .font(.caption)
-          .foregroundStyle(.pink)
+          .foregroundStyle(Color.primary)
       }
 
       Menu {
@@ -211,7 +211,7 @@ struct AlbumRowView: View {
         } label: {
           Image(systemName: album.isFavorite ? "heart.fill" : "heart")
             .font(.subheadline)
-            .foregroundStyle(album.isFavorite ? Color.pink : Color.secondary)
+            .foregroundStyle(album.isFavorite ? Color.primary : Color.secondary)
             .frame(width: 30, height: 30)
             .contentShape(Rectangle())
         }
@@ -220,7 +220,7 @@ struct AlbumRowView: View {
       } else if album.isFavorite {
         Image(systemName: "heart.fill")
           .font(.caption)
-          .foregroundStyle(.pink)
+          .foregroundStyle(Color.primary)
       }
 
       Menu {
@@ -283,7 +283,7 @@ struct ArtistRowView: View {
       if artist.isFavorite {
         Image(systemName: "heart.fill")
           .font(.caption)
-          .foregroundStyle(.pink)
+          .foregroundStyle(Color.primary)
       }
     }
     .contentShape(Rectangle())

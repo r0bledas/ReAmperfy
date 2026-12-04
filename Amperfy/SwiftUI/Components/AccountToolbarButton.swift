@@ -69,12 +69,21 @@ struct SyncLibraryToolbarButton: View {
 // MARK: - AccountSwitcherSheet
 
 struct AccountSwitcherSheet: View {
+  private enum AccountRoute: Hashable {
+    case settings
+  }
+
   @Environment(AppCoordinator.self)
   private var coordinator
   @Environment(AppThemeState.self)
   private var themeState
   @Environment(\.dismiss)
   private var dismiss
+
+  @State
+  private var path = NavigationPath()
+  @State
+  private var selectedDetent: PresentationDetent = .medium
 
   private var accounts: [AccountInfo] {
     AmperKit.shared.storage.settings.accounts.allAccounts
@@ -85,7 +94,7 @@ struct AccountSwitcherSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $path) {
       List {
         Section("Accounts") {
           ForEach(accounts, id: \.self) { accountInfo in
@@ -161,16 +170,43 @@ struct AccountSwitcherSheet: View {
         }
 
         Section {
-          Button {
-            dismiss()
-            coordinator.isSettingsPresented = true
-          } label: {
-            Label("Settings", systemImage: "gear")
-          }
+          #if targetEnvironment(macCatalyst)
+            Button {
+              dismiss()
+              coordinator.isSettingsPresented = true
+            } label: {
+              Label("Settings", systemImage: "gear")
+            }
+          #else
+            Button {
+              withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+                selectedDetent = .large
+              }
+              path.append(AccountRoute.settings)
+            } label: {
+              HStack {
+                Label("Settings", systemImage: "gear")
+                  .foregroundStyle(.primary)
+                Spacer()
+                Image(systemName: "chevron.right")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.tertiary)
+              }
+            }
+          #endif
         }
       }
       .navigationTitle("Account")
       .navigationBarTitleDisplayMode(.inline)
+      .navigationDestination(for: AccountRoute.self) { route in
+        switch route {
+        case .settings:
+          SettingsView(onDismiss: { dismiss() }, embedInNavigationStack: false)
+        }
+      }
+      .navigationDestination(for: NavigationTarget.self) { item in
+        AnyView(item.view())
+      }
       .toolbar {
         ToolbarItem(placement: .confirmationAction) {
           Button("Done") {
@@ -179,6 +215,13 @@ struct AccountSwitcherSheet: View {
         }
       }
     }
-    .presentationDetents([.medium, .large])
+    .presentationDetents([.medium, .large], selection: $selectedDetent)
+    .onChange(of: path.count) { _, count in
+      if count == 0 {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+          selectedDetent = .medium
+        }
+      }
+    }
   }
 }

@@ -109,7 +109,7 @@ struct ArtistDetailView: View {
               Task { await EntityActionCoordinator.toggleFavorite(container: artist) }
             } label: {
               Image(systemName: artist.isFavorite ? "heart.fill" : "heart")
-                .foregroundStyle(artist.isFavorite ? .pink : themeState.accentColor)
+                .foregroundStyle(artist.isFavorite ? Color.primary : Color.secondary)
             }
             .accessibilityLabel(artist.isFavorite ? "Unfavorite Artist" : "Favorite Artist")
           }

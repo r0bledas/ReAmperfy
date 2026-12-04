@@ -374,12 +374,18 @@ final class PlayerState: NSObject, MusicPlayable {
   func didStartPlayingFromBeginning() {
     syncAll()
     syncQueues()
+    if let song = currentlyPlaying?.asSong {
+      PlayHistoryStore.shared.record(song: song)
+    }
     ensureNonstopQueueIfNeeded()
   }
 
   func didStartPlaying() {
     syncAll()
     syncQueues()
+    if let song = currentlyPlaying?.asSong {
+      PlayHistoryStore.shared.record(song: song)
+    }
     ensureNonstopQueueIfNeeded()
   }
 

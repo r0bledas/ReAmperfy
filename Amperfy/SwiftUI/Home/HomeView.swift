@@ -118,7 +118,7 @@ struct HomeView: View {
     Group {
       if let vm = viewModel {
         let nonEmptySections = vm.orderedSections.filter { !(vm.sectionItems[$0]?.isEmpty ?? true) }
-        if nonEmptySections.isEmpty {
+        if nonEmptySections.isEmpty && themeState.homeShortcuts.isEmpty {
           ContentUnavailableView {
             Label("Nothing on Home Yet", systemImage: "house")
           } description: {
@@ -135,6 +135,44 @@ struct HomeView: View {
         } else {
           ScrollView {
             LazyVStack(alignment: .leading, spacing: 24) {
+              if !themeState.homeShortcuts.isEmpty {
+                VStack(spacing: 8) {
+                  ForEach(themeState.homeShortcuts, id: \.self) { category in
+                    Button {
+                      coordinator.navigate(to: .libraryCategory(category))
+                    } label: {
+                      HStack(spacing: 12) {
+                        Image(uiImage: category.image)
+                          .renderingMode(.template)
+                          .resizable()
+                          .scaledToFit()
+                          .frame(width: 22, height: 22)
+                          .foregroundStyle(themeState.accentColor)
+
+                        Text(category.displayName)
+                          .font(.body.weight(.medium))
+                          .foregroundStyle(.primary)
+
+                        Spacer()
+
+                        Image(systemName: "chevron.right")
+                          .font(.caption.weight(.semibold))
+                          .foregroundStyle(.tertiary)
+                      }
+                      .padding(.horizontal, 16)
+                      .padding(.vertical, 13)
+                      .background(
+                        Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                      )
+                      .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                  }
+                }
+                .padding(.horizontal, 16)
+              }
+
               ForEach(nonEmptySections, id: \.self) { section in
                 let items = vm.sectionItems[section] ?? []
                 VStack(alignment: .leading, spacing: 10) {
@@ -216,9 +254,11 @@ struct HomeView: View {
         HomeSectionsEditorSheet(
           initialOrder: appDelegate.storage.settings.accounts.getSetting(account.info).read
             .homeSectionOrder,
-          initialVisible: vm.orderedSections
-        ) { newOrder, newVisible in
+          initialVisible: vm.orderedSections,
+          initialShortcuts: themeState.homeShortcuts
+        ) { newOrder, newVisible, newShortcuts in
           vm.updateSections(order: newOrder, visible: newVisible)
+          coordinator.settingsBridge.settings.homeShortcuts = newShortcuts
         }
       }
     }
