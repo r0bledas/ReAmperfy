@@ -35,26 +35,7 @@ enum EntityActionCoordinator {
     playerState: PlayerState
   ) {
     if let customContext {
-      if customContext.index == 0, customContext.playables.count > 40 {
-        let initialBatchSize = 35
-        let firstBatch = Array(customContext.playables.prefix(initialBatchSize))
-        let remaining = Array(
-          customContext.playables.dropFirst(initialBatchSize)
-            .prefix(playerState.player.maxSongsToAddOnce - initialBatchSize)
-        )
-        let seed = firstBatch.first
-        playerState.play(context: PlayContext(name: customContext.name, playables: firstBatch))
-        if !remaining.isEmpty {
-          Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(220))
-            guard playerState.currentlyPlaying == seed else { return }
-            playerState.player.appendContextQueue(playables: remaining)
-            playerState.syncQueues()
-          }
-        }
-      } else {
-        playerState.play(context: customContext)
-      }
+      playerState.play(context: customContext)
     } else {
       let playables = filteredPlayables(for: container)
       guard !playables.isEmpty else { return }
@@ -146,15 +127,13 @@ enum EntityActionCoordinator {
     customContext: PlayContext? = nil,
     playerState: PlayerState
   ) {
-    let sourcePlayables: [AbstractPlayable]
-    let contextName: String
     if let customContext {
-      sourcePlayables = customContext.playables
-      contextName = customContext.name
-    } else {
-      sourcePlayables = filteredPlayables(for: container)
-      contextName = container.name
+      playerState.playShuffled(context: customContext)
+      vibrate(.light)
+      return
     }
+    let sourcePlayables = filteredPlayables(for: container)
+    let contextName = container.name
     guard !sourcePlayables.isEmpty else { return }
 
     let initialBatchSize = 35
@@ -163,7 +142,10 @@ enum EntityActionCoordinator {
       // so CoreData doesn't block the main thread inserting & duplicating hundreds of queue rows.
       let shuffled = sourcePlayables.shuffled()
       let firstBatch = Array(shuffled.prefix(initialBatchSize))
-      let remaining = Array(shuffled.dropFirst(initialBatchSize).prefix(playerState.player.maxSongsToAddOnce - initialBatchSize))
+      let remaining = Array(
+        shuffled.dropFirst(initialBatchSize)
+          .prefix(playerState.player.maxSongsToAddOnce - initialBatchSize)
+      )
       let seed = firstBatch.first
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
       if !remaining.isEmpty {
