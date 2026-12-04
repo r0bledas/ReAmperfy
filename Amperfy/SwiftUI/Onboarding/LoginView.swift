@@ -285,6 +285,9 @@ struct LoginView: View {
       meta.account.assignInfo(info: accountInfo)
       appDelegate.storage.main.saveContext()
       appDelegate.storage.settings.accounts.login(credentials)
+      appDelegate.storage.settings.accounts.updateSetting(accountInfo) { accountSettings in
+        accountSettings.isAutoDownloadLatestSongsActive = true
+      }
       meta.backendApi.provideCredentials(credentials: credentials)
 
       try? ClientCertificateManager.shared.moveCertificate(

@@ -34,9 +34,13 @@ struct NowPlayingView: View {
   private var dismiss
   @Environment(\.accessibilityReduceTransparency)
   private var reduceTransparency
+  @Environment(\.colorScheme)
+  private var systemColorScheme
 
   @State
   private var centerMode: CenterMode = .artwork
+  @State
+  private var palette: ArtworkPalette = .fallback
 
   private var isSleepTimerActive: Bool {
     _ = themeState.entityMutationRevision
@@ -44,59 +48,75 @@ struct NowPlayingView: View {
     return appDelegate.sleepTimer != nil || playerState.player.isShouldPauseAfterFinishedPlaying
   }
 
-  var body: some View {
-    ZStack {
-      ambientBackground
-
-      VStack(spacing: 16) {
-        headerBar
-
-        // Center Stage
-        Group {
-          switch centerMode {
-          case .artwork:
-            artworkStage
-          case .lyrics:
-            LyricsPlayerView(song: playerState.currentlyPlaying?.asSong, seekOnTap: true)
-          case .queue:
-            QueuePlayerView()
-          case .visualizer:
-            VisualizerPlayerView()
-          }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-        if centerMode != .queue {
-          trackInfoRow
-        }
-
-        PlayerScrubberView()
-
-        if let playable = playerState.currentlyPlaying, let quality = playerState.audioQualitySummary {
-          Button {
-            coordinator.openInfo(for: playable)
-          } label: {
-            Text(quality)
-              .font(.caption2.weight(.semibold).monospacedDigit())
-              .foregroundStyle(.secondary)
-              .padding(.horizontal, 10)
-              .padding(.vertical, 3)
-              .background(.ultraThinMaterial, in: Capsule())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel("Audio quality: \(quality). Show info.")
-        }
-
-        transportControls
-
-        bottomUtilityBar
-      }
-      .padding(.horizontal, 24)
-      .padding(.top, 16)
-      .padding(.bottom, 20)
+  private var currentArtworkPath: String? {
+    guard let playable = playerState.currentlyPlaying else { return nil }
+    let accounts = AmperKit.shared.storage.settings.accounts
+    let pref: ArtworkDisplayPreference
+    if let accountInfo = playable.account?.info {
+      pref = accounts.getSetting(accountInfo).read.artworkDisplayPreference
+    } else {
+      pref = accounts.activeSetting.read.artworkDisplayPreference
     }
-    .presentationDragIndicator(.visible)
+    if let direct = playable.imagePath(setting: pref) {
+      return direct
+    }
+    return playable.asSong?.album?.imagePath(setting: pref)
+  }
+
+  var body: some View {
+    VStack(spacing: 14) {
+      Capsule()
+        .fill(Color.primary.opacity(0.28))
+        .frame(width: 38, height: 5)
+        .padding(.top, 6)
+
+      headerBar
+
+      // Center Stage
+      Group {
+        switch centerMode {
+        case .artwork:
+          artworkStage
+        case .lyrics:
+          LyricsPlayerView(song: playerState.currentlyPlaying?.asSong, seekOnTap: true)
+        case .queue:
+          QueuePlayerView()
+        case .visualizer:
+          VisualizerPlayerView()
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+      if centerMode != .queue {
+        trackInfoRow
+      }
+
+      PlayerScrubberView(
+        qualityText: playerState.audioQualitySummary,
+        onQualityTap: {
+          if let playable = playerState.currentlyPlaying {
+            coordinator.openInfo(for: playable)
+          }
+        }
+      )
+
+      transportControls
+
+      bottomUtilityBar
+    }
+    .padding(.horizontal, 24)
+    .padding(.bottom, 16)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background {
+      ambientBackground
+    }
+    .environment(\.colorScheme, reduceTransparency ? systemColorScheme : .dark)
+    .preferredColorScheme(reduceTransparency ? nil : .dark)
+    .presentationDragIndicator(.hidden)
     .presentationCornerRadius(28)
+    .task(id: "\(currentArtworkPath ?? "")|\(playerState.artworkRevision)") {
+      await updatePalette()
+    }
     .sheet(
       isPresented: Binding(
         get: { coordinator.playlistPickerSongs != nil },
@@ -185,27 +205,68 @@ struct NowPlayingView: View {
     if reduceTransparency {
       Color(.systemBackground).ignoresSafeArea()
     } else {
-      ZStack {
-        Color(.systemBackground)
-        if let playable = playerState.currentlyPlaying {
-          EntityArtworkView(entity: playable, cornerRadius: 0)
-            .scaledToFill()
-            .blur(radius: 75)
-            .opacity(0.38)
-            .ignoresSafeArea()
+      GeometryReader { geo in
+        ZStack {
+          MeshGradient(
+            width: 3,
+            height: 3,
+            points: [
+              .init(0.0, 0.0), .init(0.5, 0.0), .init(1.0, 0.0),
+              .init(0.0, 0.5), .init(0.55, 0.45), .init(1.0, 0.5),
+              .init(0.0, 1.0), .init(0.5, 1.0), .init(1.0, 1.0),
+            ],
+            colors: [
+              palette.deep, palette.primary, palette.secondary,
+              palette.primary, palette.highlight, palette.deep,
+              palette.secondary, palette.deep, Color.black.opacity(0.92),
+            ]
+          )
+
+          if let playable = playerState.currentlyPlaying {
+            EntityArtworkView(entity: playable, cornerRadius: 0)
+              .scaledToFill()
+              .frame(width: geo.size.width, height: geo.size.height)
+              .clipped()
+              .saturation(1.65)
+              .blur(radius: 64)
+              .opacity(0.32)
+          }
+
+          LinearGradient(
+            colors: [
+              Color.black.opacity(0.18),
+              Color.black.opacity(0.32),
+              Color.black.opacity(0.56),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+          )
         }
-        Rectangle()
-          .fill(.ultraThinMaterial)
-          .ignoresSafeArea()
+        .frame(width: geo.size.width, height: geo.size.height)
+        .clipped()
       }
       .ignoresSafeArea()
+      .animation(.easeInOut(duration: 0.65), value: palette)
+    }
+  }
+
+  @MainActor
+  private func updatePalette() async {
+    guard let path = currentArtworkPath else {
+      palette = .fallback
+      return
+    }
+    if let extracted = await ArtworkImageCache.shared.palette(for: path) {
+      palette = extracted
+    } else {
+      palette = .fallback
     }
   }
 
   // MARK: - Header Bar
 
   private var headerBar: some View {
-    HStack {
+    HStack(spacing: 12) {
       Menu {
         Button {
           playerState.setPlayerMode(.music)
@@ -218,34 +279,39 @@ struct NowPlayingView: View {
           Label("Podcasts", systemImage: "mic.fill")
         }
       } label: {
-        HStack(spacing: 5) {
+        HStack(spacing: 6) {
           Image(systemName: playerState.playerMode == .music ? "music.note" : "mic.fill")
           Text(playerState.playerMode == .music ? "Music" : "Podcast")
         }
-        .font(.caption.weight(.semibold))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(.ultraThinMaterial, in: Capsule())
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color.primary.opacity(0.14), in: Capsule())
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
       }
 
-      Spacer()
+      Spacer(minLength: 4)
 
       if !playerState.contextName.isEmpty {
         Text(playerState.contextName)
-          .font(.caption.weight(.medium))
+          .font(.subheadline.weight(.medium))
           .foregroundStyle(.secondary)
           .lineLimit(1)
       }
 
-      Spacer()
+      Spacer(minLength: 4)
 
       Button {
         dismiss()
       } label: {
         Image(systemName: "chevron.down.circle.fill")
-          .font(.title2)
-          .foregroundStyle(.secondary)
+          .font(.system(size: 28))
+          .symbolRenderingMode(.hierarchical)
+          .foregroundStyle(.primary)
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Close Player")
@@ -260,20 +326,21 @@ struct NowPlayingView: View {
 
       Group {
         if let playable = playerState.currentlyPlaying {
-          EntityArtworkView(entity: playable, cornerRadius: 16)
+          EntityArtworkView(entity: playable, cornerRadius: 18)
         } else {
           EntityArtworkView(
             artworkType: playerState.playerMode == .music ? .song : .podcastEpisode,
-            cornerRadius: 16
+            cornerRadius: 18
           )
         }
       }
-      .frame(maxWidth: 320, maxHeight: 320)
-      .scaleEffect(playerState.isPlaying ? 1.0 : 0.92)
+      .aspectRatio(1, contentMode: .fit)
+      .frame(maxWidth: 340, maxHeight: 340)
+      .scaleEffect(playerState.isPlaying ? 1.0 : 0.90)
       .shadow(
-        color: .black.opacity(playerState.isPlaying ? 0.28 : 0.14),
-        radius: playerState.isPlaying ? 24 : 12,
-        y: playerState.isPlaying ? 12 : 6
+        color: .black.opacity(playerState.isPlaying ? 0.38 : 0.20),
+        radius: playerState.isPlaying ? 26 : 14,
+        y: playerState.isPlaying ? 14 : 6
       )
       .animation(.spring(response: 0.42, dampingFraction: 0.78), value: playerState.isPlaying)
 
@@ -379,9 +446,12 @@ struct NowPlayingView: View {
           Task { await playerState.toggleCurrentFavorite() }
         } label: {
           Image(systemName: playerState.isFavorite ? "heart.fill" : "heart")
-            .font(.title3)
-            .foregroundStyle(playerState.isFavorite ? .pink : .secondary)
+            .font(.system(size: 22, weight: .semibold))
+            .foregroundStyle(playerState.isFavorite ? Color.pink : Color.primary.opacity(0.85))
             .symbolEffect(.bounce, value: playerState.isFavorite)
+            .frame(width: 44, height: 44)
+            .background(Color.primary.opacity(0.12), in: Circle())
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(playerState.isFavorite ? "Unfavorite" : "Favorite")
@@ -402,9 +472,12 @@ struct NowPlayingView: View {
             )
           }
         } label: {
-          Image(systemName: "ellipsis.circle.fill")
-            .font(.title3)
-            .foregroundStyle(.secondary)
+          Image(systemName: "ellipsis")
+            .font(.system(size: 18, weight: .bold))
+            .foregroundStyle(.primary)
+            .frame(width: 44, height: 44)
+            .background(Color.primary.opacity(0.12), in: Circle())
+            .contentShape(Circle())
         }
       }
     }
@@ -413,13 +486,15 @@ struct NowPlayingView: View {
   // MARK: - Transport Controls
 
   private var transportControls: some View {
-    HStack(spacing: 28) {
+    HStack(spacing: 22) {
       if themeState.isShowMusicPlayerSkipButtons, playerState.playerMode == .music {
         Button {
           playerState.skipBackward()
         } label: {
           Image(systemName: "gobackward.10")
-            .font(.title3)
+            .font(.system(size: 22, weight: .semibold))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!playerState.player.isSkipAvailable)
@@ -429,7 +504,9 @@ struct NowPlayingView: View {
         playerState.playPreviousOrReplay()
       } label: {
         Image(systemName: playerState.playerMode == .music ? "backward.fill" : "gobackward.15")
-          .font(.title2)
+          .font(.system(size: 30, weight: .semibold))
+          .frame(width: 52, height: 52)
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel(playerState.playerMode == .music ? "Previous" : "Skip Back 15 Seconds")
@@ -438,8 +515,8 @@ struct NowPlayingView: View {
         playerState.togglePlayPause()
       } label: {
         Image(systemName: playPauseIcon)
-          .font(.system(size: 46, weight: .semibold))
-          .frame(width: 64, height: 64)
+          .font(.system(size: 56, weight: .semibold))
+          .frame(width: 76, height: 76)
           .contentShape(Circle())
       }
       .buttonStyle(.plain)
@@ -453,7 +530,9 @@ struct NowPlayingView: View {
         }
       } label: {
         Image(systemName: playerState.playerMode == .music ? "forward.fill" : "goforward.30")
-          .font(.title2)
+          .font(.system(size: 30, weight: .semibold))
+          .frame(width: 52, height: 52)
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel(playerState.playerMode == .music ? "Next" : "Skip Forward 30 Seconds")
@@ -463,7 +542,9 @@ struct NowPlayingView: View {
           playerState.skipForward()
         } label: {
           Image(systemName: "goforward.10")
-            .font(.title3)
+            .font(.system(size: 22, weight: .semibold))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!playerState.player.isSkipAvailable)
@@ -489,9 +570,14 @@ struct NowPlayingView: View {
         }
       } label: {
         Image(systemName: "quote.bubble")
-          .font(.title3)
-          .foregroundStyle(centerMode == .lyrics ? themeState.accentColor : .secondary)
-          .frame(width: 44, height: 36)
+          .font(.system(size: 22, weight: .medium))
+          .foregroundStyle(centerMode == .lyrics ? Color.primary : Color.secondary)
+          .frame(width: 48, height: 44)
+          .background(
+            centerMode == .lyrics ? Color.primary.opacity(0.18) : Color.clear,
+            in: Circle()
+          )
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .disabled(playerState.playerMode != .music || playerState.isLiveRadio)
@@ -500,7 +586,7 @@ struct NowPlayingView: View {
       Spacer()
 
       AirPlayRoutePickerView()
-        .frame(width: 44, height: 36)
+        .frame(width: 48, height: 44)
 
       Spacer()
 
@@ -582,9 +668,14 @@ struct NowPlayingView: View {
         }
       } label: {
         Image(systemName: isSleepTimerActive ? "moon.zzz.fill" : "slider.horizontal.3")
-          .font(.title3)
-          .foregroundStyle(isSleepTimerActive ? themeState.accentColor : .secondary)
-          .frame(width: 44, height: 36)
+          .font(.system(size: 22, weight: .medium))
+          .foregroundStyle(isSleepTimerActive ? Color.primary : Color.secondary)
+          .frame(width: 48, height: 44)
+          .background(
+            isSleepTimerActive ? Color.primary.opacity(0.18) : Color.clear,
+            in: Circle()
+          )
+          .contentShape(Rectangle())
       }
 
       Spacer()
@@ -595,9 +686,14 @@ struct NowPlayingView: View {
         }
       } label: {
         Image(systemName: "list.bullet")
-          .font(.title3)
-          .foregroundStyle(centerMode == .queue ? themeState.accentColor : .secondary)
-          .frame(width: 44, height: 36)
+          .font(.system(size: 22, weight: .medium))
+          .foregroundStyle(centerMode == .queue ? Color.primary : Color.secondary)
+          .frame(width: 48, height: 44)
+          .background(
+            centerMode == .queue ? Color.primary.opacity(0.18) : Color.clear,
+            in: Circle()
+          )
+          .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Queue")

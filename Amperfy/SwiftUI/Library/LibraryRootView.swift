@@ -78,10 +78,14 @@ struct LibraryRootView: View {
       ToolbarItem(placement: .topBarLeading) {
         AccountToolbarButton()
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        Button("Edit") {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        SyncLibraryToolbarButton()
+        Button {
           isShowingEditor = true
+        } label: {
+          Image(systemName: "pencil")
         }
+        .accessibilityLabel("Edit Library")
       }
     }
     .sheet(isPresented: $isShowingEditor) {

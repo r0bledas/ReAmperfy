@@ -39,9 +39,70 @@ enum EntityActionCoordinator {
     } else {
       let playables = filteredPlayables(for: container)
       guard !playables.isEmpty else { return }
-      playerState.play(context: PlayContext(containable: container, playables: playables))
+      if playables.count == 1,
+         let song = playables.first?.asSong,
+         AmperKit.shared.storage.settings.user.isAutoplayEnabled {
+        let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
+        switch mode {
+        case .wholeLibrary:
+          let continuation = randomLibrarySongs(excluding: song, count: 50)
+          var all: [AbstractPlayable] = [song]
+          all.append(contentsOf: continuation)
+          playerState.play(context: PlayContext(name: "Library Shuffle", playables: all))
+        case .relatedSongs:
+          playerState.play(context: PlayContext(containable: container, playables: playables))
+          Task { @MainActor in
+            await appendNonstopContinuation(for: song, mode: .relatedSongs, playerState: playerState)
+          }
+        }
+      } else {
+        playerState.play(context: PlayContext(containable: container, playables: playables))
+      }
     }
     vibrate(.light)
+  }
+
+  static func randomLibrarySongs(excluding excludedSong: Song?, count: Int = 50) -> [Song] {
+    guard let account = excludedSong?.account
+      ?? AmperKit.shared.storage.settings.accounts.active.map({
+        AmperKit.shared.storage.main.library.getAccount(info: $0)
+      })
+    else { return [] }
+    let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
+    let candidates = AmperKit.shared.storage.main.library.getRandomSongs(
+      for: account,
+      count: count + 5,
+      onlyCached: isOffline
+    )
+    let filtered = candidates.filter { candidate in
+      candidate != excludedSong && candidate.isAvailableToUser() && (!isOffline || candidate.isCached)
+    }
+    return Array(filtered.prefix(count))
+  }
+
+  static func appendNonstopContinuation(
+    for seedSong: Song,
+    mode: NonstopPlaybackMode,
+    playerState: PlayerState
+  ) async {
+    let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
+    var songsToAppend: [Song] = []
+
+    if mode == .relatedSongs, !isOffline, let account = seedSong.account {
+      if let similar = try? await AmperKit.shared.getMeta(account.info).librarySyncer
+        .requestSimilarSongs(song: seedSong, count: 40) {
+        songsToAppend = similar.filter { $0 != seedSong && $0.isAvailableToUser() }
+      }
+    }
+
+    if songsToAppend.isEmpty {
+      songsToAppend = randomLibrarySongs(excluding: seedSong, count: 50)
+    }
+
+    guard !songsToAppend.isEmpty else { return }
+    guard playerState.currentlyPlaying?.asSong == seedSong else { return }
+    playerState.player.appendContextQueue(playables: songsToAppend)
+    playerState.syncQueues()
   }
 
   static func playShuffled(

@@ -153,11 +153,15 @@ struct PodcastDetailView: View {
         } label: {
           Label("Play Latest Episode", systemImage: "play.fill")
             .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
+            .background(
+              themeState.accentColor,
+              in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
         }
-        .buttonStyle(.borderedProminent)
-        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .buttonStyle(.plain)
       }
     }
     .frame(maxWidth: .infinity)
@@ -231,11 +235,16 @@ struct EpisodeDetailSheet: View {
           } label: {
             Label(canPlay ? "Play Episode" : "Unavailable Offline", systemImage: canPlay ? "play.fill" : "wifi.slash")
               .font(.subheadline.weight(.semibold))
+              .foregroundStyle(.white)
               .frame(maxWidth: .infinity)
-              .padding(.vertical, 10)
+              .padding(.vertical, 12)
+              .background(
+                themeState.accentColor,
+                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+              )
           }
-          .buttonStyle(.borderedProminent)
-          .buttonBorderShape(.roundedRectangle(radius: 12))
+          .buttonStyle(.plain)
+          .opacity(canPlay ? 1.0 : 0.45)
           .disabled(!canPlay)
 
           if let depiction = episode.depiction, !depiction.isEmpty {

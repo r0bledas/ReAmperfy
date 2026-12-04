@@ -25,6 +25,10 @@ final class InitialSyncViewModel {
   var progress: Double = 0.0
   var isIndeterminate = true
   var isSkipAlertPresented = false
+  var isShowingOfflineChoice = false
+  var syncedSongCount = 0
+  var syncedAlbumCount = 0
+  var wantsFullDownload = false
 
   private var syncTask: Task<(), Never>?
   private var syncFinished = false
@@ -79,14 +83,14 @@ final class InitialSyncViewModel {
         appDelegate.storage.settings.accounts.updateSetting(account.info) { accountSettings in
           accountSettings.initialSyncCompletionStatus = .completed
         }
-        finishSync()
+        finishSync(promptOfflineDownload: true)
       } catch {
         guard !syncFinished else { return }
         appDelegate.eventLogger.report(topic: "Initial Sync", error: error, displayPopup: false)
         appDelegate.storage.settings.accounts.updateSetting(account.info) { accountSettings in
           accountSettings.initialSyncCompletionStatus = .aborted
         }
-        finishSync()
+        finishSync(promptOfflineDownload: false)
       }
     }
   }
@@ -97,10 +101,26 @@ final class InitialSyncViewModel {
       accountSettings.initialSyncCompletionStatus = .skipped
       accountSettings.clearInitialSyncCheckpoint()
     }
-    finishSync(cancelledSyncTask: syncTask)
+    finishSync(cancelledSyncTask: syncTask, promptOfflineDownload: false)
   }
 
-  private func finishSync(cancelledSyncTask: Task<(), Never>? = nil) {
+  func completeOnboarding(downloadWholeLibrary: Bool) {
+    if downloadWholeLibrary {
+      let allSongsToDownload = appDelegate.storage.main.library
+        .getSongsForCompleteLibraryDownload(for: account)
+      let playableDownloadManager = appDelegate.getMeta(account.info).playableDownloadManager
+      if !allSongsToDownload.isEmpty {
+        playableDownloadManager.download(objects: allSongsToDownload)
+        playableDownloadManager.start()
+      }
+    }
+    coordinator.transitionToMain(account: account)
+  }
+
+  private func finishSync(
+    cancelledSyncTask: Task<(), Never>? = nil,
+    promptOfflineDownload: Bool = false
+  ) {
     guard !syncFinished else { return }
     syncFinished = true
     statusText = "Done"
@@ -128,7 +148,16 @@ final class InitialSyncViewModel {
       color: appDelegate.storage.settings.accounts.getSetting(account.info).read
         .themePreference.asColor
     )
-    coordinator.transitionToMain(account: account)
+
+    if promptOfflineDownload {
+      syncedSongCount = appDelegate.storage.main.library.getSongCount(for: account)
+      syncedAlbumCount = appDelegate.storage.main.library.getAlbumCount(for: account)
+      withAnimation(.easeInOut(duration: 0.3)) {
+        isShowingOfflineChoice = true
+      }
+    } else {
+      coordinator.transitionToMain(account: account)
+    }
   }
 
   private func handleSyncStarted(ofType type: ParsedObjectType, totalCount: Int) {
@@ -213,6 +242,48 @@ struct InitialSyncView: View {
   private var viewModel: InitialSyncViewModel?
 
   var body: some View {
+    Group {
+      if let vm = viewModel, vm.isShowingOfflineChoice {
+        OfflineLibrarySetupView(
+          songCount: vm.syncedSongCount,
+          albumCount: vm.syncedAlbumCount,
+          wantsFullDownload: Binding(
+            get: { vm.wantsFullDownload },
+            set: { vm.wantsFullDownload = $0 }
+          ),
+          onContinue: { downloadAll in
+            vm.completeOnboarding(downloadWholeLibrary: downloadAll)
+          }
+        )
+        .transition(.opacity.combined(with: .move(edge: .trailing)))
+      } else {
+        syncProgressContent
+      }
+    }
+    .task {
+      if viewModel == nil {
+        let vm = InitialSyncViewModel(account: account, coordinator: coordinator)
+        viewModel = vm
+        vm.startIfNeeded()
+      }
+    }
+    .alert(
+      "Skip Sync?",
+      isPresented: Binding(
+        get: { viewModel?.isSkipAlertPresented ?? false },
+        set: { viewModel?.isSkipAlertPresented = $0 }
+      )
+    ) {
+      Button("Skip", role: .destructive) {
+        viewModel?.skipSync()
+      }
+      Button("Continue Syncing", role: .cancel) {}
+    } message: {
+      Text("Skipping initial sync leaves your library incomplete. Missing items will sync on demand when you browse or search.")
+    }
+  }
+
+  private var syncProgressContent: some View {
     VStack(spacing: 28) {
       Spacer()
 
@@ -255,26 +326,150 @@ struct InitialSyncView: View {
       .padding(.bottom, 24)
     }
     .padding()
-    .task {
-      if viewModel == nil {
-        let vm = InitialSyncViewModel(account: account, coordinator: coordinator)
-        viewModel = vm
-        vm.startIfNeeded()
-      }
+  }
+}
+
+// MARK: - OfflineLibrarySetupView
+
+private struct OfflineLibrarySetupView: View {
+  let songCount: Int
+  let albumCount: Int
+  @Binding
+  var wantsFullDownload: Bool
+  let onContinue: (Bool) -> ()
+
+  @Environment(AppThemeState.self)
+  private var themeState
+
+  private var librarySummary: String {
+    if songCount > 0, albumCount > 0 {
+      return "Your library has \(songCount.formatted()) songs across \(albumCount.formatted()) albums ready to listen to."
+    } else if albumCount > 0 {
+      return "Your library has \(albumCount.formatted()) albums ready to listen to."
     }
-    .alert(
-      "Skip Sync?",
-      isPresented: Binding(
-        get: { viewModel?.isSkipAlertPresented ?? false },
-        set: { viewModel?.isSkipAlertPresented = $0 }
+    return "Your music library is synced and ready to listen to."
+  }
+
+  var body: some View {
+    VStack(spacing: 24) {
+      Spacer(minLength: 16)
+
+      ZStack {
+        Circle()
+          .fill(themeState.accentColor.opacity(0.14))
+          .frame(width: 96, height: 96)
+        Image(systemName: "arrow.down.circle.fill")
+          .font(.system(size: 52))
+          .foregroundStyle(themeState.accentColor)
+      }
+
+      VStack(spacing: 8) {
+        Text("Take Your Library Offline?")
+          .font(.title2.bold())
+          .multilineTextAlignment(.center)
+        Text(librarySummary)
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, 12)
+      }
+
+      VStack(spacing: 12) {
+        optionCard(
+          title: "Download Entire Library",
+          subtitle: "Save all songs to this device in the background for instant offline playback anytime.",
+          icon: "arrow.down.to.line.circle.fill",
+          isSelected: wantsFullDownload
+        ) {
+          withAnimation(.easeInOut(duration: 0.18)) {
+            wantsFullDownload = true
+          }
+        }
+
+        optionCard(
+          title: "Stream & Download as You Go",
+          subtitle: "Keep storage light and download individual albums or playlists whenever you want.",
+          icon: "icloud.and.arrow.down.fill",
+          isSelected: !wantsFullDownload
+        ) {
+          withAnimation(.easeInOut(duration: 0.18)) {
+            wantsFullDownload = false
+          }
+        }
+      }
+      .padding(.top, 4)
+
+      Spacer(minLength: 16)
+
+      VStack(spacing: 10) {
+        Button {
+          onContinue(wantsFullDownload)
+        } label: {
+          Text(wantsFullDownload ? "Start Downloading & Continue" : "Continue to Library")
+            .font(.headline)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 15)
+            .background(themeState.accentColor, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+        .buttonStyle(.plain)
+
+        Text("You can change downloads anytime in Settings → Library.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+          .multilineTextAlignment(.center)
+      }
+      .padding(.bottom, 12)
+    }
+    .padding(.horizontal, 24)
+  }
+
+  private func optionCard(
+    title: String,
+    subtitle: String,
+    icon: String,
+    isSelected: Bool,
+    action: @escaping () -> ()
+  ) -> some View {
+    Button(action: action) {
+      HStack(alignment: .top, spacing: 14) {
+        Image(systemName: icon)
+          .font(.title2)
+          .foregroundStyle(isSelected ? themeState.accentColor : Color.secondary)
+          .frame(width: 28, height: 28)
+          .padding(.top, 2)
+
+        VStack(alignment: .leading, spacing: 4) {
+          Text(title)
+            .font(.headline)
+            .foregroundStyle(.primary)
+          Text(subtitle)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        Spacer(minLength: 8)
+
+        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+          .font(.title3)
+          .foregroundStyle(isSelected ? themeState.accentColor : Color.secondary.opacity(0.45))
+          .padding(.top, 2)
+      }
+      .padding(16)
+      .background(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .fill(isSelected ? themeState.accentColor.opacity(0.10) : Color(.secondarySystemBackground))
       )
-    ) {
-      Button("Skip", role: .destructive) {
-        viewModel?.skipSync()
-      }
-      Button("Continue Syncing", role: .cancel) {}
-    } message: {
-      Text("Skipping initial sync leaves your library incomplete. Missing items will sync on demand when you browse or search.")
+      .overlay(
+        RoundedRectangle(cornerRadius: 16, style: .continuous)
+          .strokeBorder(
+            isSelected ? themeState.accentColor : Color.primary.opacity(0.08),
+            lineWidth: isSelected ? 1.8 : 0.5
+          )
+      )
+      .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
+    .buttonStyle(.plain)
   }
 }

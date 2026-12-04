@@ -22,6 +22,27 @@
 import AmperfyKit
 import SwiftUI
 
+enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
+  case relatedSongs
+  case wholeLibrary
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .relatedSongs: "Related Songs"
+    case .wholeLibrary: "Whole Library"
+    }
+  }
+
+  var subtitle: String {
+    switch self {
+    case .relatedSongs: "Queue similar tracks when a song or queue ends."
+    case .wholeLibrary: "Shuffle songs from your entire library nonstop."
+    }
+  }
+}
+
 final class Settings: ObservableObject {
   @Published
   var isOfflineMode = false
@@ -99,4 +120,11 @@ final class Settings: ObservableObject {
 
   @Published
   var isAutoplayEnabled = false
+  @Published
+  var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
+
+  @Published
+  var isShowRowFavoriteButton = false
+  @Published
+  var isAlwaysShowSongArtwork = false
 }

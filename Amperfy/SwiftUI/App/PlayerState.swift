@@ -44,6 +44,7 @@ final class PlayerState: NSObject, MusicPlayable {
   private(set) var nextQueue: [AbstractPlayable] = []
 
   private(set) var artworkRevision = 0
+  private var isAppendingNonstop = false
   var isLyricsActive = false {
     didSet {
       if isLyricsActive {
@@ -140,13 +141,20 @@ final class PlayerState: NSObject, MusicPlayable {
   var audioQualitySummary: String? {
     guard let playable = currentlyPlaying else { return nil }
     var parts: [String] = []
-    if let contentType = playable.fileContentType ?? playable.contentType, !contentType.isEmpty {
-      let shortCodec = contentType
-        .replacingOccurrences(of: "audio/", with: "")
-        .replacingOccurrences(of: "x-", with: "")
-        .uppercased()
-      parts.append(shortCodec)
+
+    let sourceCodec = Self.normalizedCodecName(from: playable.fileContentType ?? playable.contentType)
+    let transcodedCodec: String? = {
+      guard playType == .stream,
+            let format = activeTranscodingFormat,
+            !format.shortInfo.isEmpty
+      else { return nil }
+      return format.shortInfo.uppercased()
+    }()
+
+    if let codec = transcodedCodec ?? sourceCodec {
+      parts.append(codec)
     }
+
     if let playType {
       switch playType {
       case .cache:
@@ -162,13 +170,40 @@ final class PlayerState: NSObject, MusicPlayable {
           let kbps = playable.bitrate >= 1000 ? playable.bitrate / 1000 : playable.bitrate
           parts.append("\(kbps) kbps")
         }
-        if let format = activeTranscodingFormat, !format.shortInfo.isEmpty {
-          parts.append(format.shortInfo)
-        }
         parts.append("Stream")
       }
     }
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
+  private static func normalizedCodecName(from mimeType: String?) -> String? {
+    guard let mimeType, !mimeType.isEmpty else { return nil }
+    let cleaned = mimeType
+      .lowercased()
+      .replacingOccurrences(of: "audio/", with: "")
+      .replacingOccurrences(of: "x-", with: "")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !cleaned.isEmpty else { return nil }
+    switch cleaned {
+    case "mpeg", "mp3":
+      return "MP3"
+    case "mp4", "m4a", "aac", "aacp":
+      return "AAC"
+    case "flac":
+      return "FLAC"
+    case "alac":
+      return "ALAC"
+    case "ogg", "vorbis":
+      return "OGG"
+    case "opus":
+      return "OPUS"
+    case "wav", "wave":
+      return "WAV"
+    case "aiff", "aif":
+      return "AIFF"
+    default:
+      return cleaned.uppercased()
+    }
   }
 
   // MARK: - Transport Actions
@@ -327,11 +362,40 @@ final class PlayerState: NSObject, MusicPlayable {
   func didStartPlayingFromBeginning() {
     syncAll()
     syncQueues()
+    ensureNonstopQueueIfNeeded()
   }
 
   func didStartPlaying() {
     syncAll()
     syncQueues()
+    ensureNonstopQueueIfNeeded()
+  }
+
+  private func ensureNonstopQueueIfNeeded() {
+    guard isAutoplayEnabled,
+          playerMode == .music,
+          !isLiveRadio,
+          nextQueue.isEmpty,
+          userQueue.isEmpty,
+          !isAppendingNonstop,
+          let currentSong = currentlyPlaying?.asSong
+    else { return }
+
+    let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
+    let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
+    // When online in relatedSongs mode, AmperfyKit's built-in Instant Mix handles end-of-queue;
+    // in wholeLibrary mode (or offline fallback), we proactively append shuffled library tracks.
+    guard mode == .wholeLibrary || isOffline else { return }
+
+    isAppendingNonstop = true
+    Task { @MainActor in
+      defer { self.isAppendingNonstop = false }
+      await EntityActionCoordinator.appendNonstopContinuation(
+        for: currentSong,
+        mode: mode,
+        playerState: self
+      )
+    }
   }
 
   func didPause() {

@@ -37,6 +37,10 @@ final class AppThemeState {
   var isShowMusicPlayerSkipButtons = false
   var isLyricsSmoothScrolling = true
   var isHapticsEnabled = true
+  var isShowRowFavoriteButton = false
+  var isAlwaysShowSongArtwork = false
+  var isAutoplayEnabled = false
+  var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
   var libraryDisplaySettings: LibraryDisplaySettings = .defaultSettings
   var albumsStyle: AlbumsDisplayStyle = .defaultValue
@@ -77,6 +81,15 @@ final class AppThemeState {
     isShowMusicPlayerSkipButtons = user.isShowMusicPlayerSkipButtons
     isLyricsSmoothScrolling = user.isLyricsSmoothScrolling
     isHapticsEnabled = user.isHapticsEnabled
+    isShowRowFavoriteButton = UserDefaults.standard.bool(forKey: AppSettingsBridge.showRowFavoriteButtonKey)
+    isAlwaysShowSongArtwork = UserDefaults.standard.bool(forKey: AppSettingsBridge.alwaysShowSongArtworkKey)
+    isAutoplayEnabled = user.isAutoplayEnabled
+    if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
+       let mode = NonstopPlaybackMode(rawValue: rawMode) {
+      nonstopPlaybackMode = mode
+    } else {
+      nonstopPlaybackMode = .relatedSongs
+    }
     appearanceMode = user.appearanceMode
     albumsStyle = user.albumsStyleSetting
     albumsGridSize = user.albumsGridSizeSetting
@@ -89,6 +102,10 @@ final class AppThemeState {
 /// with `AmperfyKit`'s `PersistentStorage` and `PlayerFacade`, replacing `SettingsHostVC`.
 @MainActor
 final class AppSettingsBridge: NSObject {
+  static let showRowFavoriteButtonKey = "reamperfy.showRowFavoriteButton"
+  static let alwaysShowSongArtworkKey = "reamperfy.alwaysShowSongArtwork"
+  static let nonstopPlaybackModeKey = "reamperfy.nonstopPlaybackMode"
+
   let settings = Settings()
   let themeState: AppThemeState
   private var cancellables: Set<AnyCancellable> = []
@@ -293,7 +310,18 @@ final class AppSettingsBridge: NSObject {
     settings.$isAutoplayEnabled
       .dropFirst()
       .sink { [weak self] newValue in
-        self?.appDelegate.storage.settings.user.isAutoplayEnabled = newValue
+        guard let self else { return }
+        appDelegate.storage.settings.user.isAutoplayEnabled = newValue
+        themeState.isAutoplayEnabled = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$nonstopPlaybackMode
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue.rawValue, forKey: Self.nonstopPlaybackModeKey)
+        themeState.nonstopPlaybackMode = newValue
       }
       .store(in: &cancellables)
 
@@ -427,6 +455,24 @@ final class AppSettingsBridge: NSObject {
         }
       }
       .store(in: &cancellables)
+
+    settings.$isShowRowFavoriteButton
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showRowFavoriteButtonKey)
+        themeState.isShowRowFavoriteButton = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$isAlwaysShowSongArtwork
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.alwaysShowSongArtworkKey)
+        themeState.isAlwaysShowSongArtwork = newValue
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -461,6 +507,14 @@ final class AppSettingsBridge: NSObject {
     settings.isMiniPlayerAlwaysOnTop = user.isMiniPlayerAlwaysOnTop
     settings.appearanceMode = user.appearanceMode
     settings.textSize = user.textSize
+    settings.isShowRowFavoriteButton = UserDefaults.standard.bool(forKey: Self.showRowFavoriteButtonKey)
+    settings.isAlwaysShowSongArtwork = UserDefaults.standard.bool(forKey: Self.alwaysShowSongArtworkKey)
+    if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
+       let mode = NonstopPlaybackMode(rawValue: rawMode) {
+      settings.nonstopPlaybackMode = mode
+    } else {
+      settings.nonstopPlaybackMode = .relatedSongs
+    }
 
     refreshAccountSettings(accountInfo: appDelegate.storage.settings.accounts.active)
     themeState.refreshFromStorage()

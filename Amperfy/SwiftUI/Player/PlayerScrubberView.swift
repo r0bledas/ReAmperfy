@@ -14,6 +14,9 @@ import AmperfyKit
 import SwiftUI
 
 struct PlayerScrubberView: View {
+  var qualityText: String?
+  var onQualityTap: (() -> ())?
+
   @Environment(PlayerState.self)
   private var playerState
   @State
@@ -39,26 +42,26 @@ struct PlayerScrubberView: View {
         Spacer()
         Label("LIVE", systemImage: "dot.radiowaves.left.and.right")
           .font(.caption.weight(.bold))
-          .foregroundStyle(.red)
-          .padding(.horizontal, 10)
-          .padding(.vertical, 4)
-          .background(.red.opacity(0.15), in: Capsule())
+          .foregroundStyle(.white)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 5)
+          .background(.red.opacity(0.85), in: Capsule())
         Spacer()
       }
-      .padding(.vertical, 6)
+      .padding(.vertical, 8)
     } else {
-      VStack(spacing: 6) {
+      VStack(spacing: 4) {
         GeometryReader { geo in
           let width = max(geo.size.width, 1)
           let fraction = duration > 0 ? min(max(displayedElapsed / duration, 0), 1) : 0
           ZStack(alignment: .leading) {
             Capsule()
-              .fill(Color.primary.opacity(0.18))
-              .frame(height: isDragging ? 7 : 4)
+              .fill(Color.primary.opacity(0.22))
+              .frame(height: isDragging ? 10 : 6)
 
             Capsule()
-              .fill(Color.primary)
-              .frame(width: width * fraction, height: isDragging ? 7 : 4)
+              .fill(Color.primary.opacity(isDragging ? 1.0 : 0.88))
+              .frame(width: max(width * fraction, isDragging ? 10 : 6), height: isDragging ? 10 : 6)
           }
           .frame(maxHeight: .infinity)
           .contentShape(Rectangle())
@@ -81,9 +84,9 @@ struct PlayerScrubberView: View {
                 playerState.seek(to: target)
               }
           )
-          .animation(.easeOut(duration: 0.12), value: isDragging)
+          .animation(.easeOut(duration: 0.14), value: isDragging)
         }
-        .frame(height: 22)
+        .frame(height: 32)
         .accessibilityElement()
         .accessibilityLabel("Playback Position")
         .accessibilityValue("\(Int(displayedElapsed).asColonDurationString) of \(Int(duration).asColonDurationString)")
@@ -99,13 +102,30 @@ struct PlayerScrubberView: View {
           }
         }
 
-        HStack {
+        HStack(alignment: .center, spacing: 8) {
           Text(Int(displayedElapsed).asColonDurationString)
-            .font(.caption.monospacedDigit())
+            .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.secondary)
-          Spacer()
+
+          Spacer(minLength: 4)
+
+          if let qualityText, let onQualityTap {
+            Button(action: onQualityTap) {
+              Text(qualityText)
+                .font(.caption2.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 3)
+                .background(Color.primary.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Audio quality: \(qualityText). Show info.")
+          }
+
+          Spacer(minLength: 4)
+
           Text("-" + Int(displayedRemaining).asColonDurationString)
-            .font(.caption.monospacedDigit())
+            .font(.caption.weight(.medium).monospacedDigit())
             .foregroundStyle(.secondary)
         }
       }

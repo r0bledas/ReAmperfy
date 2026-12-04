@@ -188,7 +188,23 @@ private struct SingleEntityArtworkView: View {
   }
 
   private var imagePath: String? {
-    entity.imagePath(setting: artworkDisplayPreference)
+    if let directPath = entity.imagePath(setting: artworkDisplayPreference) {
+      return directPath
+    }
+    if let song = entity as? Song {
+      return song.album?.imagePath(setting: artworkDisplayPreference)
+    }
+    return nil
+  }
+
+  private var fallbackArtworkToDownload: Artwork? {
+    if let direct = entity.artwork {
+      return direct
+    }
+    if let song = entity as? Song {
+      return song.album?.artwork
+    }
+    return nil
   }
 
   var body: some View {
@@ -211,6 +227,7 @@ private struct SingleEntityArtworkView: View {
         return
       }
       let matchesArtwork = entity.artwork?.uniqueID == downloadNotification.id
+        || (entity as? Song)?.album?.artwork?.uniqueID == downloadNotification.id
       let matchesPlayable = (entity as? AbstractPlayable)?.uniqueID == downloadNotification.id
       if matchesArtwork || matchesPlayable {
         if let path = imagePath {
@@ -240,7 +257,7 @@ private struct SingleEntityArtworkView: View {
 
     guard !Task.isCancelled else { return }
     if triggerDownload,
-       let artwork = entity.artwork,
+       let artwork = fallbackArtworkToDownload,
        let accountInfo = entity.account?.info,
        AmperKit.shared.storage.settings.user.isOnlineMode {
       AmperKit.shared.getMeta(accountInfo).artworkDownloadManager.download(object: artwork)

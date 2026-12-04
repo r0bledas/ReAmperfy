@@ -115,11 +115,30 @@ struct PlayerSettingsView: View {
         SettingsSection(
           content: {
             SettingsCheckBoxRow(
-              title: "Autoplay After End",
+              title: "Nonstop Playback",
               isOn: $settings.isAutoplayEnabled
             )
+            if settings.isAutoplayEnabled {
+              SettingsRow(title: "Continue With") {
+                Menu(settings.nonstopPlaybackMode.title) {
+                  ForEach(NonstopPlaybackMode.allCases) { mode in
+                    Button {
+                      settings.nonstopPlaybackMode = mode
+                    } label: {
+                      if settings.nonstopPlaybackMode == mode {
+                        Label(mode.title, systemImage: "checkmark")
+                      } else {
+                        Text(mode.title)
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
-          footer: "When the queue ends, automatically continue playback using Instant Mix to find similar songs."
+          footer: settings.isAutoplayEnabled
+            ? settings.nonstopPlaybackMode.subtitle
+            : "Automatically continue playing related songs or shuffled tracks from your library when a song or queue ends."
         )
 
         // Streaming Format Settings

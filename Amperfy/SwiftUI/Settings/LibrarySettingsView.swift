@@ -67,6 +67,8 @@ struct LibrarySettingsView: View {
   var isShowDeleteCacheAlert = false
   @State
   var isShowDownloadSongsAlert = false
+  @State
+  var isShowingDownloadMonitorSheet = false
 
   let byteValues = (
     stride(from: 0, through: 20, by: 1).map { $0.description } +
@@ -219,6 +221,8 @@ struct LibrarySettingsView: View {
           #endif
 
           if let activeAccountInfo = settings.activeAccountInfo {
+            let activeAccount = appDelegate.storage.main.library.getAccount(info: activeAccountInfo)
+
             SettingsButtonRow(title: "Download all songs in library") {
               isShowDownloadSongsAlert = true
             }
@@ -228,20 +232,36 @@ struct LibrarySettingsView: View {
                 message: Text(
                   "This will add all uncached songs in your library to the download queue. This may use a lot of data and storage. Continue?"
                 ),
-                primaryButton: .default(Text("OK")) {
-                  let account = appDelegate.storage.main.library
-                    .getAccount(info: activeAccountInfo)
+                primaryButton: .default(Text("Download")) {
                   let allSongsToDownload = appDelegate.storage.main.library
-                    .getSongsForCompleteLibraryDownload(for: account)
-                  let playableDownloadManager = appDelegate.getMeta(account.info)
+                    .getSongsForCompleteLibraryDownload(for: activeAccount)
+                  let playableDownloadManager = appDelegate.getMeta(activeAccount.info)
                     .playableDownloadManager
                   playableDownloadManager.download(objects: allSongsToDownload)
                   // Also resume pending downloads that are no longer queued
                   // (e.g. the app was suspended while they were waiting).
                   playableDownloadManager.start()
+                  NoticeCenter.shared.show(
+                    title: allSongsToDownload.isEmpty
+                      ? "Library Already Downloaded"
+                      : "Downloading \(allSongsToDownload.count) Songs",
+                    subtitle: allSongsToDownload.isEmpty
+                      ? "All synced songs are cached on this device."
+                      : "Tap the progress card below for full details.",
+                    systemImage: "arrow.down.circle.fill",
+                    style: .info
+                  )
                 },
                 secondaryButton: .cancel()
               )
+            }
+
+            DownloadMonitorPreviewCard(account: activeAccount) {
+              isShowingDownloadMonitorSheet = true
+            }
+
+            SettingsButtonRow(title: "View Download Queue & Details") {
+              isShowingDownloadMonitorSheet = true
             }
 
             SettingsButtonRow(
@@ -284,6 +304,12 @@ struct LibrarySettingsView: View {
           selection: $cacheSelection
         )
         .navigationTitle("Cache Size Limit")
+      }
+    }
+    .sheet(isPresented: $isShowingDownloadMonitorSheet) {
+      if let activeAccountInfo = settings.activeAccountInfo {
+        let activeAccount = appDelegate.storage.main.library.getAccount(info: activeAccountInfo)
+        DownloadMonitorSheet(account: activeAccount)
       }
     }
     .onAppear {

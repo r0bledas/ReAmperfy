@@ -22,6 +22,8 @@ struct MainShellView: View {
   private var coordinator
   @Environment(AppThemeState.self)
   private var themeState
+  @Namespace
+  private var nowPlayingNamespace
 
   var body: some View {
     @Bindable var bindableCoordinator = coordinator
@@ -53,6 +55,11 @@ struct MainShellView: View {
       .tabBarMinimizeBehavior(themeState.isToolbarPlayerAutoCollapse ? .onScrollDown : .never)
       .tabViewBottomAccessory {
         MiniPlayerBar()
+          .matchedTransitionSource(id: "nowPlaying", in: nowPlayingNamespace)
+      }
+      .fullScreenCover(isPresented: $bindableCoordinator.isNowPlayingPresented) {
+        NowPlayingView(account: account)
+          .navigationTransition(.zoom(sourceID: "nowPlaying", in: nowPlayingNamespace))
       }
     #else
       .safeAreaInset(edge: .bottom) {
@@ -66,10 +73,10 @@ struct MainShellView: View {
           .padding(.horizontal, 16)
           .padding(.bottom, 8)
       }
+      .sheet(isPresented: $bindableCoordinator.isNowPlayingPresented) {
+        NowPlayingView(account: account)
+      }
     #endif
-    .sheet(isPresented: $bindableCoordinator.isNowPlayingPresented) {
-      NowPlayingView(account: account)
-    }
     .sheet(isPresented: $bindableCoordinator.isSettingsPresented) {
       #if targetEnvironment(macCatalyst)
         VStack(spacing: 0) {

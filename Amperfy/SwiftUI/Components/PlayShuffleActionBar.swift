@@ -27,22 +27,32 @@ struct PlayShuffleActionBar: View {
       Button(action: onPlay) {
         Label("Play", systemImage: "play.fill")
           .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.white)
           .frame(maxWidth: .infinity)
-          .padding(.vertical, 11)
+          .padding(.vertical, 12)
+          .background(
+            themeState.accentColor,
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+          )
       }
-      .buttonStyle(.borderedProminent)
-      .buttonBorderShape(.roundedRectangle(radius: 12))
+      .buttonStyle(.plain)
+      .opacity(isPlayEnabled ? 1.0 : 0.45)
       .disabled(!isPlayEnabled)
 
       if themeState.isPlayerShuffleButtonEnabled {
         Button(action: onShuffle) {
           Label("Shuffle", systemImage: "shuffle")
             .font(.subheadline.weight(.semibold))
+            .foregroundStyle(themeState.accentColor)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
+            .padding(.vertical, 12)
+            .background(
+              themeState.accentColor.opacity(0.14),
+              in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .buttonStyle(.plain)
+        .opacity(isShuffleEnabled ? 1.0 : 0.45)
         .disabled(!isShuffleEnabled)
       }
     }

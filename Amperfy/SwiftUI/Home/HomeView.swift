@@ -124,8 +124,11 @@ struct HomeView: View {
           } description: {
             Text("Pull to refresh or tap Edit to choose which sections appear here.")
           } actions: {
-            Button("Customize Home") {
+            Button {
               isShowingEditor = true
+            } label: {
+              Text("Customize Home")
+                .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
           }
@@ -198,10 +201,14 @@ struct HomeView: View {
       ToolbarItem(placement: .topBarLeading) {
         AccountToolbarButton()
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        Button("Edit") {
+      ToolbarItemGroup(placement: .topBarTrailing) {
+        SyncLibraryToolbarButton()
+        Button {
           isShowingEditor = true
+        } label: {
+          Image(systemName: "pencil")
         }
+        .accessibilityLabel("Edit Home")
       }
     }
     .sheet(isPresented: $isShowingEditor) {

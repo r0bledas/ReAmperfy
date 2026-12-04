@@ -37,8 +37,6 @@ struct AccountSettingsView: View {
   var isPwUpdateDialogVisible = false
   @State
   var isShowLogoutAlert = false
-  @State
-  var isShowResyncLibraryAlert = false
   @EnvironmentObject
   var settings: Settings
 
@@ -49,27 +47,7 @@ struct AccountSettingsView: View {
   }
 
   private func resyncLibrary(accountInfo: AccountInfo) {
-    appDelegate.closeAllButActiveMainTabs()
-    if appDelegate.storage.settings.accounts.allAccounts.count <= 1 {
-      appDelegate.stopForInit()
-    }
-
-    let meta = appDelegate.getMeta(accountInfo)
-    meta.stopManager()
-    appDelegate.resetMeta(accountInfo)
-    appDelegate.switchOnlineOfflineMode(isOfflineMode: false)
-
-    // reset quick actions
-    appDelegate.quickActionsManager.configureQuickActions()
-    appDelegate.configureMainMenu()
-
-    appDelegate.storage.settings.accounts.updateSetting(accountInfo) {
-      $0.clearInitialSyncCheckpoint()
-    }
-    let account = appDelegate.storage.main.library.getAccount(info: accountInfo)
-    appDelegate.player.logout(account: account)
-    ArtworkImageCache.shared.clear()
-    AppDelegate.mainSceneDelegate?.showSync(account: account)
+    LibraryResyncManager.shared.startResync(for: accountInfo)
   }
 
   private func httpHeaders(accountInfo: AccountInfo) -> [String: String] {
@@ -259,20 +237,12 @@ struct AccountSettingsView: View {
             SettingsButtonRow(title: "Update Password") {
               withPopupAnimation { isPwUpdateDialogVisible = true }
             }
-            SettingsButtonRow(title: "Resync Library") {
-              isShowResyncLibraryAlert = true
-            }.alert(isPresented: $isShowResyncLibraryAlert) {
-              Alert(
-                title: Text("Resync Library"),
-                message: Text(
-                  "This will reset your local library and start syncing again from the server. Your downloaded files will remain on this device.\n\nDo you want to resync your library?"
-                ),
-                primaryButton: .destructive(Text("Resync")) {
-                  resyncLibrary(accountInfo: activeAccountInfo)
-                },
-                secondaryButton: .cancel()
-              )
+            SettingsButtonRow(
+              title: LibraryResyncManager.shared.isSyncing ? "Syncing Library…" : "Resync Library"
+            ) {
+              resyncLibrary(accountInfo: activeAccountInfo)
             }
+            .disabled(LibraryResyncManager.shared.isSyncing)
           }
 
           SettingsSection {

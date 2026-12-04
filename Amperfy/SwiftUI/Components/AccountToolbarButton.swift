@@ -44,6 +44,28 @@ struct AccountToolbarButton: View {
   }
 }
 
+// MARK: - SyncLibraryToolbarButton
+
+struct SyncLibraryToolbarButton: View {
+  @Environment(AppThemeState.self)
+  private var themeState
+
+  private var resyncManager: LibraryResyncManager {
+    LibraryResyncManager.shared
+  }
+
+  var body: some View {
+    Button {
+      resyncManager.startResync(for: AmperKit.shared.storage.settings.accounts.active)
+    } label: {
+      Image(systemName: "arrow.triangle.2.circlepath")
+        .symbolEffect(.rotate, isActive: resyncManager.isSyncing)
+    }
+    .disabled(resyncManager.isSyncing || themeState.isOfflineMode)
+    .accessibilityLabel(resyncManager.isSyncing ? "Syncing Library" : "Sync Library")
+  }
+}
+
 // MARK: - AccountSwitcherSheet
 
 struct AccountSwitcherSheet: View {

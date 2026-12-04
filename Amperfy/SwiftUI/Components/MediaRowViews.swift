@@ -47,9 +47,24 @@ struct SongRowView: View {
       ))
   }
 
+  private var shouldShowArtwork: Bool {
+    showArtwork || themeState.isAlwaysShowSongArtwork
+  }
+
   private var rowContent: some View {
     HStack(spacing: 12) {
-      if showTrackNumber {
+      if shouldShowArtwork {
+        ZStack {
+          EntityArtworkView(entity: song, cornerRadius: 6)
+            .frame(width: 48, height: 48)
+          if isCurrentlyPlaying {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+              .fill(.black.opacity(0.45))
+              .frame(width: 48, height: 48)
+            NowPlayingIndicatorView(isPlaying: playerState.isPlaying, color: .white)
+          }
+        }
+      } else if showTrackNumber {
         ZStack {
           if isCurrentlyPlaying {
             NowPlayingIndicatorView(isPlaying: playerState.isPlaying, color: themeState.accentColor)
@@ -61,17 +76,6 @@ struct SongRowView: View {
           }
         }
         .frame(width: 28, alignment: .center)
-      } else if showArtwork {
-        ZStack {
-          EntityArtworkView(entity: song, cornerRadius: 6)
-            .frame(width: 48, height: 48)
-          if isCurrentlyPlaying {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-              .fill(.black.opacity(0.45))
-              .frame(width: 48, height: 48)
-            NowPlayingIndicatorView(isPlaying: playerState.isPlaying, color: .white)
-          }
-        }
       }
 
       VStack(alignment: .leading, spacing: 2) {
@@ -102,16 +106,28 @@ struct SongRowView: View {
 
       Spacer(minLength: 8)
 
-      if song.isFavorite {
-        Image(systemName: "heart.fill")
-          .font(.caption)
-          .foregroundStyle(.pink)
-      }
-
       if themeState.isShowSongDuration, song.duration > 0 {
         Text(song.duration.asColonDurationString)
           .font(.caption.monospacedDigit())
           .foregroundStyle(.secondary)
+      }
+
+      if themeState.isShowRowFavoriteButton, !themeState.isOfflineMode, song.isFavoritable {
+        Button {
+          Task { await EntityActionCoordinator.toggleFavorite(container: song) }
+        } label: {
+          Image(systemName: song.isFavorite ? "heart.fill" : "heart")
+            .font(.subheadline)
+            .foregroundStyle(song.isFavorite ? Color.pink : Color.secondary)
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(song.isFavorite ? "Unfavorite" : "Favorite")
+      } else if song.isFavorite {
+        Image(systemName: "heart.fill")
+          .font(.caption)
+          .foregroundStyle(.pink)
       }
 
       Menu {
@@ -189,11 +205,34 @@ struct AlbumRowView: View {
 
       Spacer(minLength: 8)
 
-      if album.isFavorite {
+      if themeState.isShowRowFavoriteButton, !themeState.isOfflineMode, album.isFavoritable {
+        Button {
+          Task { await EntityActionCoordinator.toggleFavorite(container: album) }
+        } label: {
+          Image(systemName: album.isFavorite ? "heart.fill" : "heart")
+            .font(.subheadline)
+            .foregroundStyle(album.isFavorite ? Color.pink : Color.secondary)
+            .frame(width: 30, height: 30)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(album.isFavorite ? "Unfavorite Album" : "Favorite Album")
+      } else if album.isFavorite {
         Image(systemName: "heart.fill")
           .font(.caption)
           .foregroundStyle(.pink)
       }
+
+      Menu {
+        EntityMenuContent(container: album)
+      } label: {
+        Image(systemName: "ellipsis")
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .frame(width: 28, height: 28)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
     }
     .contentShape(Rectangle())
     .entityContextMenu(for: album)
@@ -297,6 +336,17 @@ struct PlaylistRowView: View {
       }
 
       Spacer(minLength: 8)
+
+      Menu {
+        EntityMenuContent(container: playlist)
+      } label: {
+        Image(systemName: "ellipsis")
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .frame(width: 28, height: 28)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
     }
     .contentShape(Rectangle())
     .entityContextMenu(for: playlist)

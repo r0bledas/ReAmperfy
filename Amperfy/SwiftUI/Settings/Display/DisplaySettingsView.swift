@@ -159,6 +159,28 @@ struct DisplaySettingsView: View {
         SettingsSection(
           content: {
             SettingsCheckBoxRow(
+              title: "Show Like Button in Lists",
+              isOn: $settings.isShowRowFavoriteButton
+            )
+          },
+          footer:
+          "Display a quick Like button next to the options menu on songs and albums."
+        )
+
+        SettingsSection(
+          content: {
+            SettingsCheckBoxRow(
+              title: "Always Show Song Artwork",
+              isOn: $settings.isAlwaysShowSongArtwork
+            )
+          },
+          footer:
+          "Always display artwork on each song row, including inside albums. Currently playing songs darken the artwork slightly and show the animated playing indicator."
+        )
+
+        SettingsSection(
+          content: {
+            SettingsCheckBoxRow(
               title: "Disable Player Shuffle Button",
               isOn: Binding<Bool>(
                 get: { !settings.isPlayerShuffleButtonEnabled },

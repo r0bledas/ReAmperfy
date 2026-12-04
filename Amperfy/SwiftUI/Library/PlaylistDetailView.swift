@@ -120,11 +120,14 @@ struct PlaylistDetailView: View {
       ToolbarItem(placement: .topBarTrailing) {
         HStack(spacing: 12) {
           if isEditable {
-            Button(editMode.isEditing ? "Done" : "Edit") {
+            Button {
               withAnimation {
                 editMode = editMode.isEditing ? .inactive : .active
               }
+            } label: {
+              Image(systemName: editMode.isEditing ? "checkmark" : "pencil")
             }
+            .accessibilityLabel(editMode.isEditing ? "Done Editing" : "Edit Playlist")
           }
 
           Menu {
