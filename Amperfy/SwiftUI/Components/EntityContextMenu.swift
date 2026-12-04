@@ -87,10 +87,12 @@ struct EntityMenuContent: View {
       if canPlay {
         Divider()
         if container.playContextType == .music {
-          Button {
-            EntityActionCoordinator.insertUserQueue(container: container, playerState: playerState)
-          } label: {
-            Label("Play Next", systemImage: "text.insert")
+          if themeState.isShowAdvancedQueueActions {
+            Button {
+              EntityActionCoordinator.insertUserQueue(container: container, playerState: playerState)
+            } label: {
+              Label("Play Next", systemImage: "text.insert")
+            }
           }
           Button {
             EntityActionCoordinator.appendUserQueue(container: container, playerState: playerState)
@@ -98,10 +100,12 @@ struct EntityMenuContent: View {
             Label("Add to Queue", systemImage: "text.append")
           }
         } else {
-          Button {
-            EntityActionCoordinator.insertPodcastQueue(container: container, playerState: playerState)
-          } label: {
-            Label("Play Episode Next", systemImage: "text.insert")
+          if themeState.isShowAdvancedQueueActions {
+            Button {
+              EntityActionCoordinator.insertPodcastQueue(container: container, playerState: playerState)
+            } label: {
+              Label("Play Episode Next", systemImage: "text.insert")
+            }
           }
           Button {
             EntityActionCoordinator.appendPodcastQueue(container: container, playerState: playerState)
@@ -128,7 +132,7 @@ struct EntityMenuContent: View {
             Label("Go to Artist", systemImage: "music.mic")
           }
         }
-        if isOnline || song.lyricsRelFilePath != nil {
+        if themeState.isShowLyricsButton, isOnline || song.lyricsRelFilePath != nil {
           Button {
             coordinator.openLyrics(for: song)
           } label: {

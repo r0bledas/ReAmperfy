@@ -74,6 +74,10 @@ struct NowPlayingView: View {
 
       headerBar
 
+      if centerMode == .queue || centerMode == .lyrics {
+        compactNowPlayingHeader
+      }
+
       // Center Stage
       Group {
         switch centerMode {
@@ -82,14 +86,14 @@ struct NowPlayingView: View {
         case .lyrics:
           LyricsPlayerView(song: playerState.currentlyPlaying?.asSong, seekOnTap: true)
         case .queue:
-          QueuePlayerView(artworkNamespace: artworkMorphNamespace)
+          QueuePlayerView()
         case .visualizer:
           VisualizerPlayerView()
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-      if centerMode != .queue {
+      if centerMode == .artwork || centerMode == .visualizer {
         trackInfoRow
       }
 
@@ -320,14 +324,120 @@ struct NowPlayingView: View {
         dismiss()
       } label: {
         Image(systemName: "chevron.down")
-          .font(.system(size: 18, weight: .semibold))
-          .foregroundStyle(.primary)
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+          .font(.system(size: 16, weight: .semibold))
+          .frame(width: 28, height: 28)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.glass)
+      .buttonBorderShape(.circle)
       .accessibilityLabel("Close Player")
     }
+  }
+
+  // MARK: - Compact Header (Queue / Lyrics Morph Target)
+
+  private var subtitleDisplayString: String {
+    if let song = playerState.currentlyPlaying?.asSong {
+      var parts: [String] = []
+      if let artistName = song.artist?.name, !artistName.isEmpty {
+        parts.append(artistName)
+      } else if !playerState.displaySubtitle.isEmpty {
+        parts.append(playerState.displaySubtitle)
+      }
+      if let albumName = song.album?.name, !albumName.isEmpty {
+        parts.append(albumName)
+      }
+      return parts.joined(separator: " · ")
+    }
+    if let episode = playerState.currentlyPlaying?.asPodcastEpisode,
+       let podcastTitle = episode.podcast?.title, !podcastTitle.isEmpty {
+      return podcastTitle
+    }
+    return playerState.displaySubtitle
+  }
+
+  private var compactNowPlayingHeader: some View {
+    HStack(spacing: 12) {
+      Group {
+        if let playable = playerState.currentlyPlaying {
+          EntityArtworkView(entity: playable, cornerRadius: 8)
+        } else {
+          EntityArtworkView(
+            artworkType: playerState.playerMode == .music ? .song : .podcastEpisode,
+            cornerRadius: 8
+          )
+        }
+      }
+      .matchedGeometryEffect(id: "heroArtwork", in: artworkMorphNamespace)
+      .transition(.identity)
+      .frame(width: 50, height: 50)
+      .onTapGesture {
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+          centerMode = .artwork
+        }
+      }
+
+      VStack(alignment: .leading, spacing: 2) {
+        MarqueeText(text: playerState.displayTitle, font: .subheadline.weight(.semibold), height: 22)
+          .foregroundStyle(.primary)
+          .matchedGeometryEffect(id: "heroTitle", in: artworkMorphNamespace, properties: .position)
+          .transition(.identity)
+
+        if !subtitleDisplayString.isEmpty {
+          MarqueeText(text: subtitleDisplayString, font: .caption, height: 18)
+            .foregroundStyle(.secondary)
+            .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
+            .transition(.identity)
+        }
+      }
+      .onTapGesture {
+        withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+          centerMode = .artwork
+        }
+      }
+
+      Spacer(minLength: 4)
+
+      if playerState.isFavoritable, !themeState.isOfflineMode {
+        Button {
+          Task { await playerState.toggleCurrentFavorite() }
+        } label: {
+          Image(systemName: playerState.isFavorite ? "heart.fill" : "heart")
+            .font(.system(size: 20, weight: .semibold))
+            .foregroundStyle(playerState.isFavorite ? Color.pink : Color.primary.opacity(0.85))
+            .contentTransition(.identity)
+            .frame(width: 38, height: 38)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(playerState.isFavorite ? "Unfavorite" : "Favorite")
+      }
+
+      if let playable = playerState.currentlyPlaying {
+        Menu {
+          EntityMenuContent(container: playable)
+          if themeState.isShowAudioVisualizer {
+            Divider()
+            Button {
+              withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+                centerMode = centerMode == .visualizer ? .artwork : .visualizer
+              }
+            } label: {
+              Label(
+                centerMode == .visualizer ? "Show Artwork" : "Audio Visualizer",
+                systemImage: "waveform"
+              )
+            }
+          }
+        } label: {
+          Image(systemName: "ellipsis")
+            .font(.system(size: 18, weight: .bold))
+            .foregroundStyle(.primary)
+            .frame(width: 38, height: 38)
+            .contentShape(Rectangle())
+        }
+      }
+    }
+    .padding(.vertical, 2)
   }
 
   // MARK: - Artwork Stage
@@ -346,7 +456,8 @@ struct NowPlayingView: View {
           )
         }
       }
-      .matchedGeometryEffect(id: "nowPlayingArtwork", in: artworkMorphNamespace)
+      .matchedGeometryEffect(id: "heroArtwork", in: artworkMorphNamespace)
+      .transition(.identity)
       .aspectRatio(1, contentMode: .fit)
       .frame(maxWidth: 340, maxHeight: 340)
       .scaleEffect(playerState.isPlaying ? 1.0 : 0.90)
@@ -374,45 +485,27 @@ struct NowPlayingView: View {
   private var trackInfoRow: some View {
     HStack(alignment: .center, spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        MarqueeText(text: playerState.displayTitle, font: .title3.bold())
+        MarqueeText(text: playerState.displayTitle, font: .title3.bold(), height: 28)
           .foregroundStyle(.primary)
+          .matchedGeometryEffect(id: "heroTitle", in: artworkMorphNamespace, properties: .position)
+          .transition(.identity)
 
-        if let song = playerState.currentlyPlaying?.asSong {
-          HStack(spacing: 4) {
+        if let song = playerState.currentlyPlaying?.asSong, !subtitleDisplayString.isEmpty {
+          Button {
             if let artist = song.artist {
-              Button {
-                coordinator.openInLibrary(.artist(artist.managedObject.objectID))
-              } label: {
-                Text(artist.name)
-                  .font(.subheadline)
-                  .foregroundStyle(.secondary)
-                  .lineLimit(1)
-              }
-              .buttonStyle(.plain)
-            } else if !playerState.displaySubtitle.isEmpty {
-              Text(playerState.displaySubtitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+              coordinator.openInLibrary(.artist(artist.managedObject.objectID))
+            } else if let album = song.album {
+              coordinator.openInLibrary(
+                .album(album.managedObject.objectID, scrollToSongID: song.managedObject.objectID)
+              )
             }
-
-            if let album = song.album {
-              Text("·")
-                .font(.subheadline)
-                .foregroundStyle(.tertiary)
-              Button {
-                coordinator.openInLibrary(
-                  .album(album.managedObject.objectID, scrollToSongID: song.managedObject.objectID)
-                )
-              } label: {
-                Text(album.name)
-                  .font(.subheadline)
-                  .foregroundStyle(.secondary)
-                  .lineLimit(1)
-              }
-              .buttonStyle(.plain)
-            }
+          } label: {
+            MarqueeText(text: subtitleDisplayString, font: .subheadline, height: 22)
+              .foregroundStyle(.secondary)
           }
+          .buttonStyle(.plain)
+          .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
+          .transition(.identity)
         } else if let episode = playerState.currentlyPlaying?.asPodcastEpisode {
           HStack(spacing: 6) {
             if let podcast = episode.podcast {
@@ -421,17 +514,13 @@ struct NowPlayingView: View {
                   .podcast(podcast.managedObject.objectID, scrollToEpisodeID: episode.managedObject.objectID)
                 )
               } label: {
-                Text(podcast.title)
-                  .font(.subheadline)
+                MarqueeText(text: podcast.title, font: .subheadline, height: 22)
                   .foregroundStyle(.secondary)
-                  .lineLimit(1)
               }
               .buttonStyle(.plain)
             } else if !playerState.displaySubtitle.isEmpty {
-              Text(playerState.displaySubtitle)
-                .font(.subheadline)
+              MarqueeText(text: playerState.displaySubtitle, font: .subheadline, height: 22)
                 .foregroundStyle(.secondary)
-                .lineLimit(1)
             }
             Button {
               coordinator.openEpisodeDetail(episode)
@@ -443,11 +532,13 @@ struct NowPlayingView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Episode Details")
           }
+          .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
+          .transition(.identity)
         } else if !playerState.displaySubtitle.isEmpty {
-          Text(playerState.displaySubtitle)
-            .font(.subheadline)
+          MarqueeText(text: playerState.displaySubtitle, font: .subheadline, height: 22)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
+            .matchedGeometryEffect(id: "heroSubtitle", in: artworkMorphNamespace, properties: .position)
+            .transition(.identity)
         }
       }
 
@@ -471,16 +562,18 @@ struct NowPlayingView: View {
       if let playable = playerState.currentlyPlaying {
         Menu {
           EntityMenuContent(container: playable)
-          Divider()
-          Button {
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-              centerMode = centerMode == .visualizer ? .artwork : .visualizer
+          if themeState.isShowAudioVisualizer {
+            Divider()
+            Button {
+              withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) {
+                centerMode = centerMode == .visualizer ? .artwork : .visualizer
+              }
+            } label: {
+              Label(
+                centerMode == .visualizer ? "Show Artwork" : "Audio Visualizer",
+                systemImage: "waveform"
+              )
             }
-          } label: {
-            Label(
-              centerMode == .visualizer ? "Show Artwork" : "Audio Visualizer",
-              systemImage: "waveform"
-            )
           }
         } label: {
           Image(systemName: "ellipsis")
@@ -783,10 +876,14 @@ struct NowPlayingView: View {
 
 // MARK: - MarqueeText
 
-/// Spotify-style back-and-forth sliding text with subtle edge alpha fades when overflowing.
+/// Continuous Spotify-style marquee with permanent, smooth dual-sided edge fades when overflowing.
 struct MarqueeText: View {
   let text: String
   let font: Font
+  var height: CGFloat = 28
+
+  private let gap: CGFloat = 44
+  private let fadeWidth: CGFloat = 24
 
   @State
   private var textWidth: CGFloat = 0
@@ -797,81 +894,104 @@ struct MarqueeText: View {
   @Environment(\.accessibilityReduceMotion)
   private var reduceMotion
 
-  private var overflow: CGFloat {
-    max(textWidth - containerWidth, 0)
+  private var needsScroll: Bool {
+    textWidth > containerWidth + 2 && containerWidth > 0 && !reduceMotion
   }
 
-  private var needsScroll: Bool {
-    overflow > 2 && !reduceMotion
+  private var loopDistance: CGFloat {
+    textWidth + gap
   }
 
   var body: some View {
     GeometryReader { geo in
       let width = geo.size.width
-      Text(text)
-        .font(font)
-        .lineLimit(1)
-        .fixedSize(horizontal: true, vertical: false)
-        .background(
-          GeometryReader { textGeo in
-            Color.clear
-              .onAppear {
-                textWidth = textGeo.size.width
-                containerWidth = width
-              }
-              .onChange(of: textGeo.size.width) { _, newW in
-                textWidth = newW
-              }
+      ZStack(alignment: .leading) {
+        if needsScroll {
+          HStack(spacing: gap) {
+            Text(text)
+              .font(font)
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
+            Text(text)
+              .font(font)
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
           }
-        )
-        .offset(x: needsScroll ? offset : 0)
-        .frame(width: width, alignment: .leading)
-        .clipped()
-        .mask {
-          if needsScroll {
-            HStack(spacing: 0) {
-              LinearGradient(
-                colors: [offset < -1 ? .clear : .black, .black],
-                startPoint: .leading,
-                endPoint: .trailing
-              )
-              .frame(width: 14)
-
-              Color.black
-
-              LinearGradient(
-                colors: [.black, offset > -(overflow - 1) ? .clear : .black],
-                startPoint: .leading,
-                endPoint: .trailing
-              )
-              .frame(width: 16)
+          .padding(.leading, fadeWidth * 0.45)
+          .offset(x: offset)
+        } else {
+          Text(text)
+            .font(font)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+        }
+      }
+      .frame(width: width, height: height, alignment: .leading)
+      .clipped()
+      .background(
+        Text(text)
+          .font(font)
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
+          .hidden()
+          .background(
+            GeometryReader { textGeo in
+              Color.clear
+                .onAppear {
+                  textWidth = textGeo.size.width
+                  containerWidth = width
+                }
+                .onChange(of: textGeo.size.width) { _, newW in
+                  textWidth = newW
+                }
             }
-          } else {
+          )
+      )
+      .mask {
+        if needsScroll {
+          HStack(spacing: 0) {
+            LinearGradient(
+              colors: [.clear, .black],
+              startPoint: .leading,
+              endPoint: .trailing
+            )
+            .frame(width: fadeWidth)
+
             Color.black
+
+            LinearGradient(
+              colors: [.black, .clear],
+              startPoint: .leading,
+              endPoint: .trailing
+            )
+            .frame(width: fadeWidth)
           }
+        } else {
+          Color.black
         }
-        .onChange(of: width) { _, newW in
-          containerWidth = newW
-        }
+      }
+      .onChange(of: width) { _, newW in
+        containerWidth = newW
+      }
     }
-    .frame(height: 28)
-    .task(id: "\(text)|\(Int(overflow))|\(reduceMotion)") {
+    .frame(height: height)
+    .task(id: "\(text)|\(Int(textWidth))|\(Int(containerWidth))|\(reduceMotion)") {
       offset = 0
-      guard needsScroll else { return }
-      let distance = overflow
-      let travelDuration = max(Double(distance) / 28.0, 1.8)
+      guard needsScroll, loopDistance > 0 else { return }
+      let duration = max(Double(loopDistance) / 32.0, 2.5)
       while !Task.isCancelled {
         try? await Task.sleep(for: .seconds(1.8))
         guard !Task.isCancelled else { break }
-        withAnimation(.easeInOut(duration: travelDuration)) {
-          offset = -distance
+        withAnimation(.linear(duration: duration)) {
+          offset = -loopDistance
         }
-        try? await Task.sleep(for: .seconds(travelDuration + 1.6))
+        try? await Task.sleep(for: .seconds(duration))
         guard !Task.isCancelled else { break }
-        withAnimation(.easeInOut(duration: travelDuration)) {
+        var noAnim = Transaction()
+        noAnim.disablesAnimations = true
+        withTransaction(noAnim) {
           offset = 0
         }
-        try? await Task.sleep(for: .seconds(travelDuration))
       }
     }
   }

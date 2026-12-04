@@ -58,6 +58,7 @@ struct SearchView: View {
               }
             }
             .listStyle(.plain)
+            .scrollDismissesKeyboard(.immediately)
           }
         } else if !vm.hasResults && vm.isSearchingLocal {
           ProgressView("Searching…")
@@ -75,54 +76,12 @@ struct SearchView: View {
               .listRowSeparator(.hidden)
             }
 
-            if !vm.artists.isEmpty {
-              Section("Artists") {
-                ForEach(vm.artists, id: \.managedObject.objectID) { artist in
-                  ArtistRowView(artist: artist)
-                    .onTapGesture {
-                      vm.recordHistory(for: artist)
-                      coordinator.navigate(to: .artist(artist.managedObject.objectID))
-                    }
-                }
-              }
-            }
-
-            if !vm.albums.isEmpty {
-              Section("Albums") {
-                ForEach(vm.albums, id: \.managedObject.objectID) { album in
-                  AlbumRowView(album: album)
-                    .onTapGesture {
-                      vm.recordHistory(for: album)
-                      coordinator.navigate(to: .album(album.managedObject.objectID))
-                    }
-                }
-              }
-            }
-
-            if !vm.playlists.isEmpty {
-              Section("Playlists") {
-                ForEach(vm.playlists, id: \.managedObject.objectID) { playlist in
-                  PlaylistRowView(playlist: playlist)
-                    .onTapGesture {
-                      vm.recordHistory(for: playlist)
-                      coordinator.navigate(to: .playlist(playlist.managedObject.objectID))
-                    }
-                }
-              }
-            }
-
-            if !vm.songs.isEmpty {
-              Section("Songs") {
-                ForEach(vm.songs, id: \.managedObject.objectID) { song in
-                  SongRowView(song: song, showTrackNumber: false, showArtwork: true) {
-                    vm.recordHistory(for: song)
-                    EntityActionCoordinator.play(container: song, playerState: playerState)
-                  }
-                }
-              }
+            ForEach(visibleCategories(for: vm)) { category in
+              categorySection(category, vm: vm)
             }
           }
           .listStyle(.plain)
+          .scrollDismissesKeyboard(.immediately)
         }
       } else {
         ProgressView()
@@ -133,6 +92,20 @@ struct SearchView: View {
       ToolbarItem(placement: .topBarLeading) {
         AccountToolbarButton()
       }
+      if themeState.isShowDownloadedSearchScope, !themeState.isOfflineMode {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            viewModel?.onlyDownloaded.toggle()
+          } label: {
+            Image(
+              systemName: (viewModel?.onlyDownloaded ?? false)
+                ? "arrow.down.circle.fill"
+                : "arrow.down.circle"
+            )
+          }
+          .accessibilityLabel("Downloaded Only")
+        }
+      }
     }
     .searchable(
       text: Binding(
@@ -140,18 +113,18 @@ struct SearchView: View {
         set: { viewModel?.query = $0 }
       ),
       isPresented: $isSearchPresented,
-      prompt: "Artists, Albums, Playlists, Songs"
+      prompt: "Songs, Playlists, Albums, Artists"
     )
+    .submitLabel(.done)
     .searchScopes(
       Binding(
-        get: { themeState.isOfflineMode ? .cached : (viewModel?.scope ?? .all) },
+        get: { viewModel?.scope ?? .all },
         set: { viewModel?.scope = $0 }
       )
     ) {
-      if !themeState.isOfflineMode {
-        Text(SearchViewModel.Scope.all.rawValue).tag(SearchViewModel.Scope.all)
+      ForEach(SearchViewModel.Scope.allCases, id: \.self) { scope in
+        Text(scope.rawValue).tag(scope)
       }
-      Text(SearchViewModel.Scope.cached.rawValue).tag(SearchViewModel.Scope.cached)
     }
     .onAppear {
       if viewModel == nil {
@@ -171,11 +144,82 @@ struct SearchView: View {
     .onChange(of: viewModel?.query) { _, _ in
       viewModel?.scheduleSearch()
     }
-    .onChange(of: viewModel?.scope) { _, _ in
+    .onChange(of: viewModel?.onlyDownloaded) { _, _ in
       viewModel?.scheduleSearch()
     }
     .onChange(of: themeState.isOfflineMode) { _, _ in
       viewModel?.scheduleSearch()
+    }
+    .onChange(of: themeState.isShowDownloadedSearchScope) { _, _ in
+      viewModel?.scheduleSearch()
+    }
+  }
+
+  private func visibleCategories(for vm: SearchViewModel) -> [SearchCategory] {
+    switch vm.scope {
+    case .all:
+      return themeState.searchCategoryOrder
+    case .artists:
+      return [.artists]
+    case .albums:
+      return [.albums]
+    case .playlists:
+      return [.playlists]
+    case .songs:
+      return [.songs]
+    }
+  }
+
+  @ViewBuilder
+  private func categorySection(_ category: SearchCategory, vm: SearchViewModel) -> some View {
+    switch category {
+    case .songs:
+      if !vm.songs.isEmpty {
+        Section("Songs") {
+          ForEach(vm.songs, id: \.managedObject.objectID) { song in
+            SongRowView(song: song, showTrackNumber: false, showArtwork: true) {
+              vm.recordHistory(for: song)
+              EntityActionCoordinator.play(container: song, playerState: playerState)
+            }
+          }
+        }
+      }
+    case .playlists:
+      if !vm.playlists.isEmpty {
+        Section("Playlists") {
+          ForEach(vm.playlists, id: \.managedObject.objectID) { playlist in
+            PlaylistRowView(playlist: playlist)
+              .onTapGesture {
+                vm.recordHistory(for: playlist)
+                coordinator.navigate(to: .playlist(playlist.managedObject.objectID))
+              }
+          }
+        }
+      }
+    case .albums:
+      if !vm.albums.isEmpty {
+        Section("Albums") {
+          ForEach(vm.albums, id: \.managedObject.objectID) { album in
+            AlbumRowView(album: album)
+              .onTapGesture {
+                vm.recordHistory(for: album)
+                coordinator.navigate(to: .album(album.managedObject.objectID))
+              }
+          }
+        }
+      }
+    case .artists:
+      if !vm.artists.isEmpty {
+        Section("Artists") {
+          ForEach(vm.artists, id: \.managedObject.objectID) { artist in
+            ArtistRowView(artist: artist)
+              .onTapGesture {
+                vm.recordHistory(for: artist)
+                coordinator.navigate(to: .artist(artist.managedObject.objectID))
+              }
+          }
+        }
+      }
     }
   }
 

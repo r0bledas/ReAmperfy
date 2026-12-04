@@ -43,6 +43,35 @@ enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
+enum SearchCategory: String, CaseIterable, Identifiable, Codable, Sendable {
+  case songs
+  case playlists
+  case albums
+  case artists
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .songs: "Songs"
+    case .playlists: "Playlists"
+    case .albums: "Albums"
+    case .artists: "Artists"
+    }
+  }
+
+  var systemImage: String {
+    switch self {
+    case .songs: "music.note"
+    case .playlists: "music.note.list"
+    case .albums: "square.stack"
+    case .artists: "music.mic"
+    }
+  }
+
+  static let defaultOrder: [SearchCategory] = [.songs, .playlists, .albums, .artists]
+}
+
 final class Settings: ObservableObject {
   @Published
   var isOfflineMode = false
@@ -130,9 +159,17 @@ final class Settings: ObservableObject {
   @Published
   var isShowFullAudioQualityDetails = false
   @Published
-  var isShowLyricsButton = true
+  var isShowLyricsButton = false
   @Published
   var isShowSpeedControlInPlayer = false
   @Published
-  var isShowMusicPodcastSwitcher = true
+  var isShowMusicPodcastSwitcher = false
+  @Published
+  var isShowAudioVisualizer = false
+  @Published
+  var isShowAdvancedQueueActions = false
+  @Published
+  var isShowDownloadedSearchScope = false
+  @Published
+  var searchCategoryOrder: [SearchCategory] = SearchCategory.defaultOrder
 }

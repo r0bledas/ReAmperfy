@@ -14,8 +14,6 @@ import AmperfyKit
 import SwiftUI
 
 struct QueuePlayerView: View {
-  var artworkNamespace: Namespace.ID?
-
   @Environment(PlayerState.self)
   private var playerState
   @Environment(AppThemeState.self)
@@ -28,7 +26,7 @@ struct QueuePlayerView: View {
   var body: some View {
     ScrollViewReader { proxy in
       List {
-        // Canonical History above Now Playing (oldest at top -> most recent right above Now Playing)
+        // Canonical History above the active queue (oldest at top -> most recent right above)
         if !playerState.prevQueue.isEmpty {
           Section {
             ForEach(Array(playerState.prevQueue.enumerated()), id: \.offset) { idx, item in
@@ -47,53 +45,7 @@ struct QueuePlayerView: View {
           }
         }
 
-        if let current = playerState.currentlyPlaying {
-          Section {
-            HStack(spacing: 12) {
-              Group {
-                if let ns = artworkNamespace {
-                  EntityArtworkView(entity: current, cornerRadius: 8)
-                    .matchedGeometryEffect(id: "nowPlayingArtwork", in: ns)
-                } else {
-                  EntityArtworkView(entity: current, cornerRadius: 8)
-                }
-              }
-              .frame(width: 48, height: 48)
-
-              VStack(alignment: .leading, spacing: 2) {
-                Text(playerState.displayTitle)
-                  .font(.subheadline.weight(.semibold))
-                  .lineLimit(1)
-                Text(playerState.displaySubtitle)
-                  .font(.caption)
-                  .foregroundStyle(.secondary)
-                  .lineLimit(1)
-              }
-              Spacer()
-              NowPlayingIndicatorView(isPlaying: playerState.isPlaying, color: .white)
-                .frame(width: 18, height: 18)
-            }
-            .padding(.vertical, 2)
-            .listRowBackground(Color.clear)
-            .id("nowPlayingSection")
-          } header: {
-            HStack {
-              Text("Now Playing")
-                .foregroundStyle(.secondary)
-              Spacer()
-              if !playerState.userQueue.isEmpty || !playerState.nextQueue.isEmpty {
-                Button(editMode == .active ? "Done" : "Reorder") {
-                  withAnimation {
-                    editMode = editMode == .active ? .inactive : .active
-                  }
-                }
-                .font(.caption.weight(.semibold))
-              }
-            }
-          }
-        }
-
-        // Clean icon-only Shuffle / Repeat / Autoplay pill bar (zero text truncation)
+        // Clean icon-only Shuffle / Repeat / Autoplay pill bar (anchor point on open)
         if playerState.playerMode == .music {
           Section {
             HStack(spacing: 10) {
@@ -128,6 +80,21 @@ struct QueuePlayerView: View {
             }
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
+            .id("queueAnchor")
+          } header: {
+            if !playerState.userQueue.isEmpty || !playerState.nextQueue.isEmpty {
+              HStack {
+                Text("Queue")
+                  .foregroundStyle(.secondary)
+                Spacer()
+                Button(editMode == .active ? "Done" : "Reorder") {
+                  withAnimation {
+                    editMode = editMode == .active ? .inactive : .active
+                  }
+                }
+                .font(.caption.weight(.semibold))
+              }
+            }
           }
         }
 
@@ -171,6 +138,7 @@ struct QueuePlayerView: View {
               .font(.subheadline)
               .foregroundStyle(.secondary)
               .listRowBackground(Color.clear)
+              .id(playerState.playerMode == .music ? "endOfQueue" : "queueAnchor")
           } else {
             ForEach(Array(playerState.nextQueue.enumerated()), id: \.offset) { idx, item in
               queueRow(item: item) {
@@ -213,7 +181,7 @@ struct QueuePlayerView: View {
         guard !didScrollToCurrent, !playerState.prevQueue.isEmpty else { return }
         didScrollToCurrent = true
         DispatchQueue.main.async {
-          proxy.scrollTo("nowPlayingSection", anchor: .top)
+          proxy.scrollTo("queueAnchor", anchor: .top)
         }
       }
     }

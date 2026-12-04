@@ -21,13 +21,17 @@ import UIKit
 final class SearchViewModel {
   enum Scope: String, CaseIterable, Hashable {
     case all = "All"
-    case cached = "Downloaded"
+    case artists = "Artists"
+    case albums = "Albums"
+    case playlists = "Playlists"
+    case songs = "Songs"
   }
 
   private nonisolated static let categoryItemLimit = 20
 
   var query = ""
   var scope: Scope = .all
+  var onlyDownloaded = false
   private(set) var isSearchingLocal = false
   private(set) var isSearchingRemote = false
 
@@ -58,7 +62,18 @@ final class SearchViewModel {
   }
 
   var hasResults: Bool {
-    !artists.isEmpty || !albums.isEmpty || !playlists.isEmpty || !songs.isEmpty
+    switch scope {
+    case .all:
+      return !artists.isEmpty || !albums.isEmpty || !playlists.isEmpty || !songs.isEmpty
+    case .artists:
+      return !artists.isEmpty
+    case .albums:
+      return !albums.isEmpty
+    case .playlists:
+      return !playlists.isEmpty
+    case .songs:
+      return !songs.isEmpty
+    }
   }
 
   func scheduleSearch() {
@@ -77,7 +92,8 @@ final class SearchViewModel {
       return
     }
 
-    let onlyCached = appDelegate.storage.settings.user.isOfflineMode || scope == .cached
+    let onlyCached = appDelegate.storage.settings.user.isOfflineMode
+      || (AppThemeState.shared?.isShowDownloadedSearchScope == true && onlyDownloaded)
     isSearchingLocal = true
 
     debounceTask = Task { @MainActor [weak self] in
@@ -230,7 +246,8 @@ final class SearchViewModel {
       }
 
       guard !Task.isCancelled else { return }
-      let onlyCached = appDelegate.storage.settings.user.isOfflineMode || scope == .cached
+      let onlyCached = appDelegate.storage.settings.user.isOfflineMode
+      || (AppThemeState.shared?.isShowDownloadedSearchScope == true && onlyDownloaded)
       await runLocalFuzzySearch(searchText: searchText, onlyCached: onlyCached)
     }
   }

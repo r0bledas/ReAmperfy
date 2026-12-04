@@ -40,9 +40,13 @@ final class AppThemeState {
   var isShowRowFavoriteButton = false
   var isAlwaysShowSongArtwork = false
   var isShowFullAudioQualityDetails = false
-  var isShowLyricsButton = true
+  var isShowLyricsButton = false
   var isShowSpeedControlInPlayer = false
-  var isShowMusicPodcastSwitcher = true
+  var isShowMusicPodcastSwitcher = false
+  var isShowAudioVisualizer = false
+  var isShowAdvancedQueueActions = false
+  var isShowDownloadedSearchScope = false
+  var searchCategoryOrder: [SearchCategory] = SearchCategory.defaultOrder
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
@@ -88,9 +92,13 @@ final class AppThemeState {
     isShowRowFavoriteButton = UserDefaults.standard.bool(forKey: AppSettingsBridge.showRowFavoriteButtonKey)
     isAlwaysShowSongArtwork = UserDefaults.standard.bool(forKey: AppSettingsBridge.alwaysShowSongArtworkKey)
     isShowFullAudioQualityDetails = UserDefaults.standard.bool(forKey: AppSettingsBridge.showFullAudioQualityDetailsKey)
-    isShowLyricsButton = UserDefaults.standard.object(forKey: AppSettingsBridge.showLyricsButtonKey) as? Bool ?? true
+    isShowLyricsButton = UserDefaults.standard.bool(forKey: AppSettingsBridge.showLyricsButtonKey)
     isShowSpeedControlInPlayer = UserDefaults.standard.bool(forKey: AppSettingsBridge.showSpeedControlInPlayerKey)
-    isShowMusicPodcastSwitcher = UserDefaults.standard.object(forKey: AppSettingsBridge.showMusicPodcastSwitcherKey) as? Bool ?? true
+    isShowMusicPodcastSwitcher = UserDefaults.standard.bool(forKey: AppSettingsBridge.showMusicPodcastSwitcherKey)
+    isShowAudioVisualizer = UserDefaults.standard.bool(forKey: AppSettingsBridge.showAudioVisualizerKey)
+    isShowAdvancedQueueActions = UserDefaults.standard.bool(forKey: AppSettingsBridge.showAdvancedQueueActionsKey)
+    isShowDownloadedSearchScope = UserDefaults.standard.bool(forKey: AppSettingsBridge.showDownloadedSearchScopeKey)
+    searchCategoryOrder = AppSettingsBridge.loadSearchCategoryOrder()
     isAutoplayEnabled = user.isAutoplayEnabled
     if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
@@ -117,6 +125,25 @@ final class AppSettingsBridge: NSObject {
   static let showLyricsButtonKey = "reamperfy.showLyricsButton"
   static let showSpeedControlInPlayerKey = "reamperfy.showSpeedControlInPlayer"
   static let showMusicPodcastSwitcherKey = "reamperfy.showMusicPodcastSwitcher"
+  static let showAudioVisualizerKey = "reamperfy.showAudioVisualizer"
+  static let showAdvancedQueueActionsKey = "reamperfy.showAdvancedQueueActions"
+  static let showDownloadedSearchScopeKey = "reamperfy.showDownloadedSearchScope"
+  static let searchCategoryOrderKey = "reamperfy.searchCategoryOrder"
+
+  static func loadSearchCategoryOrder() -> [SearchCategory] {
+    guard let raw = UserDefaults.standard.stringArray(forKey: searchCategoryOrderKey) else {
+      return SearchCategory.defaultOrder
+    }
+    var parsed = raw.compactMap { SearchCategory(rawValue: $0) }
+    for cat in SearchCategory.defaultOrder where !parsed.contains(cat) {
+      parsed.append(cat)
+    }
+    return parsed
+  }
+
+  static func saveSearchCategoryOrder(_ order: [SearchCategory]) {
+    UserDefaults.standard.set(order.map(\.rawValue), forKey: searchCategoryOrderKey)
+  }
 
   let settings = Settings()
   let themeState: AppThemeState
@@ -521,6 +548,42 @@ final class AppSettingsBridge: NSObject {
         themeState.isShowMusicPodcastSwitcher = newValue
       }
       .store(in: &cancellables)
+
+    settings.$isShowAudioVisualizer
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showAudioVisualizerKey)
+        themeState.isShowAudioVisualizer = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$isShowAdvancedQueueActions
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showAdvancedQueueActionsKey)
+        themeState.isShowAdvancedQueueActions = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$isShowDownloadedSearchScope
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showDownloadedSearchScopeKey)
+        themeState.isShowDownloadedSearchScope = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$searchCategoryOrder
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        Self.saveSearchCategoryOrder(newValue)
+        themeState.searchCategoryOrder = newValue
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -558,9 +621,13 @@ final class AppSettingsBridge: NSObject {
     settings.isShowRowFavoriteButton = UserDefaults.standard.bool(forKey: Self.showRowFavoriteButtonKey)
     settings.isAlwaysShowSongArtwork = UserDefaults.standard.bool(forKey: Self.alwaysShowSongArtworkKey)
     settings.isShowFullAudioQualityDetails = UserDefaults.standard.bool(forKey: Self.showFullAudioQualityDetailsKey)
-    settings.isShowLyricsButton = UserDefaults.standard.object(forKey: Self.showLyricsButtonKey) as? Bool ?? true
+    settings.isShowLyricsButton = UserDefaults.standard.bool(forKey: Self.showLyricsButtonKey)
     settings.isShowSpeedControlInPlayer = UserDefaults.standard.bool(forKey: Self.showSpeedControlInPlayerKey)
-    settings.isShowMusicPodcastSwitcher = UserDefaults.standard.object(forKey: Self.showMusicPodcastSwitcherKey) as? Bool ?? true
+    settings.isShowMusicPodcastSwitcher = UserDefaults.standard.bool(forKey: Self.showMusicPodcastSwitcherKey)
+    settings.isShowAudioVisualizer = UserDefaults.standard.bool(forKey: Self.showAudioVisualizerKey)
+    settings.isShowAdvancedQueueActions = UserDefaults.standard.bool(forKey: Self.showAdvancedQueueActionsKey)
+    settings.isShowDownloadedSearchScope = UserDefaults.standard.bool(forKey: Self.showDownloadedSearchScopeKey)
+    settings.searchCategoryOrder = Self.loadSearchCategoryOrder()
     if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
       settings.nonstopPlaybackMode = mode

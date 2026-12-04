@@ -131,18 +131,43 @@ struct EntitySwipeActionsModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     let _ = themeState.entityMutationRevision
-    let leading = swipeSettings.leading.filter { isActionAvailable($0) }
-    let trailing = swipeSettings.trailing.filter { isActionAvailable($0) }
+    let defaultQueueAction: SwipeActionType = container.playContextType == .podcast
+      ? .appendPodcastQueue
+      : .appendUserQueue
+    let leading: [SwipeActionType] = themeState.isShowAdvancedQueueActions
+      ? swipeSettings.leading.filter { isActionAvailable($0) }
+      : (isActionAvailable(defaultQueueAction) ? [defaultQueueAction] : [])
+    let trailing: [SwipeActionType] = themeState.isShowAdvancedQueueActions
+      ? swipeSettings.trailing.filter { isActionAvailable($0) }
+      : (isActionAvailable(defaultQueueAction) ? [defaultQueueAction] : [])
 
     content
       .swipeActions(edge: .leading, allowsFullSwipe: !leading.isEmpty) {
         ForEach(leading, id: \.rawValue) { action in
-          actionButton(for: action)
+          if themeState.isShowAdvancedQueueActions {
+            actionButton(for: action)
+          } else {
+            Button {
+              perform(action)
+            } label: {
+              Label("Add to Queue", systemImage: "text.append")
+            }
+            .tint(.indigo)
+          }
         }
       }
       .swipeActions(edge: .trailing, allowsFullSwipe: !trailing.isEmpty) {
         ForEach(trailing, id: \.rawValue) { action in
-          actionButton(for: action)
+          if themeState.isShowAdvancedQueueActions {
+            actionButton(for: action)
+          } else {
+            Button {
+              perform(action)
+            } label: {
+              Label("Add to Queue", systemImage: "text.append")
+            }
+            .tint(.indigo)
+          }
         }
       }
   }

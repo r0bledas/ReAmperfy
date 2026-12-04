@@ -185,7 +185,7 @@ struct DisplaySettingsView: View {
               isOn: $settings.isShowFullAudioQualityDetails
             )
             SettingsCheckBoxRow(
-              title: "Show Lyrics Button",
+              title: "Show Lyrics",
               isOn: $settings.isShowLyricsButton
             )
             SettingsCheckBoxRow(
@@ -196,9 +196,42 @@ struct DisplaySettingsView: View {
               title: "Show Music / Podcast Switcher",
               isOn: $settings.isShowMusicPodcastSwitcher
             )
+            SettingsCheckBoxRow(
+              title: "Show Audio Visualizer",
+              isOn: $settings.isShowAudioVisualizer
+            )
           },
-          footer: "Customize which controls and audio details appear in the Now Playing screen.",
+          footer: "Customize which controls and audio details appear in the Now Playing screen and menus.",
           header: "Now Playing"
+        )
+
+        SettingsSection(
+          content: {
+            SettingsCheckBoxRow(
+              title: "Advanced Queue Actions",
+              isOn: $settings.isShowAdvancedQueueActions
+            )
+          },
+          footer: "When off, swiping any song simply adds it to your queue. Enable to use separate User/Context queue actions and custom swipe settings.",
+          header: "Queue"
+        )
+
+        SettingsSection(
+          content: {
+            NavigationLink {
+              SearchCategoryOrderSettingsView()
+            } label: {
+              SettingsRow(title: "Search Results Order") {
+                SecondaryText(settings.searchCategoryOrder.map(\.title).joined(separator: " › "))
+              }
+            }
+            SettingsCheckBoxRow(
+              title: "Show Downloaded Filter in Search",
+              isOn: $settings.isShowDownloadedSearchScope
+            )
+          },
+          footer: "Choose the order of categories in Search results and whether to show the Downloaded filter.",
+          header: "Search"
         )
 
         SettingsSection(
@@ -233,6 +266,37 @@ struct DisplaySettingsView: View {
       }
     }
     .navigationTitle("Display")
+    .navigationBarTitleDisplayMode(.inline)
+  }
+}
+
+// MARK: - SearchCategoryOrderSettingsView
+
+struct SearchCategoryOrderSettingsView: View {
+  @EnvironmentObject
+  private var settings: Settings
+
+  var body: some View {
+    List {
+      Section {
+        ForEach(settings.searchCategoryOrder) { category in
+          Label(category.title, systemImage: category.systemImage)
+        }
+        .onMove { from, to in
+          settings.searchCategoryOrder.move(fromOffsets: from, toOffset: to)
+        }
+      } footer: {
+        Text("Drag to reorder how categories appear when viewing All results in Search.")
+      }
+
+      Section {
+        Button("Reset to Default (Songs › Playlists › Albums › Artists)") {
+          settings.searchCategoryOrder = SearchCategory.defaultOrder
+        }
+      }
+    }
+    .environment(\.editMode, .constant(.active))
+    .navigationTitle("Search Order")
     .navigationBarTitleDisplayMode(.inline)
   }
 }
