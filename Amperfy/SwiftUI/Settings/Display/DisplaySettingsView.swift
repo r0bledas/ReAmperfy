@@ -197,8 +197,8 @@ struct DisplaySettingsView: View {
               isOn: $settings.isShowMusicPodcastSwitcher
             )
           },
-          header: "Now Playing",
-          footer: "Customize which controls and audio details appear in the Now Playing screen."
+          footer: "Customize which controls and audio details appear in the Now Playing screen.",
+          header: "Now Playing"
         )
 
         SettingsSection(
