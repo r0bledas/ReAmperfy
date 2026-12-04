@@ -92,8 +92,20 @@ struct SongsView: View {
       }
     }
     .navigationTitle(category == .favorites ? "Favorite Songs" : "Songs")
+    .navigationBarTitleDisplayMode(.inline)
     .searchable(text: $searchText, prompt: "Search Songs")
     .toolbar {
+      ToolbarItem(placement: .principal) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Text(category == .favorites ? "Favorite Songs" : "Songs")
+            .font(.headline)
+          if !songs.isEmpty {
+            Text(songs.count.formatted())
+              .font(.subheadline.weight(.medium).monospacedDigit())
+              .foregroundStyle(.secondary)
+          }
+        }
+      }
       ToolbarItem(placement: .topBarTrailing) {
         Menu {
           Picker("Sort By", selection: $sortType) {
@@ -112,8 +124,9 @@ struct SongsView: View {
             }
           }
         } label: {
-          Image(systemName: "line.3.horizontal.decrease.circle")
+          Image(systemName: "arrow.up.arrow.down")
         }
+        .accessibilityLabel("Sort and Filter Songs")
       }
     }
     .onAppear {

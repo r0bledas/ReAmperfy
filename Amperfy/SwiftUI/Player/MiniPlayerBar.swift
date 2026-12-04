@@ -68,10 +68,13 @@ struct MiniPlayerBar: View {
         Spacer(minLength: 8)
 
         Button {
+          Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
           playerState.togglePlayPause()
         } label: {
           Image(systemName: playButtonIcon)
             .font(.system(size: isInline ? 17 : 19, weight: .semibold))
+            .contentTransition(.identity)
+            .transaction { $0.animation = nil }
             .frame(width: 32, height: 32)
             .contentShape(Rectangle())
         }
@@ -80,6 +83,7 @@ struct MiniPlayerBar: View {
 
         if !isInline {
           Button {
+            Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
             if playerState.playerMode == .music {
               playerState.playNext()
             } else {

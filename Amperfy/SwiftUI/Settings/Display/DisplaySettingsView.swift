@@ -181,6 +181,29 @@ struct DisplaySettingsView: View {
         SettingsSection(
           content: {
             SettingsCheckBoxRow(
+              title: "Detailed Audio Quality Badge",
+              isOn: $settings.isShowFullAudioQualityDetails
+            )
+            SettingsCheckBoxRow(
+              title: "Show Lyrics Button",
+              isOn: $settings.isShowLyricsButton
+            )
+            SettingsCheckBoxRow(
+              title: "Show Speed Control in Player",
+              isOn: $settings.isShowSpeedControlInPlayer
+            )
+            SettingsCheckBoxRow(
+              title: "Show Music / Podcast Switcher",
+              isOn: $settings.isShowMusicPodcastSwitcher
+            )
+          },
+          header: "Now Playing",
+          footer: "Customize which controls and audio details appear in the Now Playing screen."
+        )
+
+        SettingsSection(
+          content: {
+            SettingsCheckBoxRow(
               title: "Disable Player Shuffle Button",
               isOn: Binding<Bool>(
                 get: { !settings.isPlayerShuffleButtonEnabled },

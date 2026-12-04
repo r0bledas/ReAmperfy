@@ -138,7 +138,7 @@ final class PlayerState: NSObject, MusicPlayable {
     currentlyPlaying?.isRateable ?? false
   }
 
-  var audioQualitySummary: String? {
+  func audioQualitySummary(detailed: Bool) -> String? {
     guard let playable = currentlyPlaying else { return nil }
     var parts: [String] = []
 
@@ -162,7 +162,9 @@ final class PlayerState: NSObject, MusicPlayable {
           let kbps = playable.bitrate >= 1000 ? playable.bitrate / 1000 : playable.bitrate
           parts.append("\(kbps) kbps")
         }
-        parts.append("Downloaded")
+        if detailed {
+          parts.append("Downloaded")
+        }
       case .stream:
         if let bitrate = activeStreamingBitrate, bitrate != .noLimit {
           parts.append("\(bitrate.rawValue) kbps")
@@ -170,10 +172,20 @@ final class PlayerState: NSObject, MusicPlayable {
           let kbps = playable.bitrate >= 1000 ? playable.bitrate / 1000 : playable.bitrate
           parts.append("\(kbps) kbps")
         }
-        parts.append("Stream")
+        if detailed {
+          parts.append("Stream")
+        }
       }
+    } else if playable.bitrate > 0 {
+      let kbps = playable.bitrate >= 1000 ? playable.bitrate / 1000 : playable.bitrate
+      parts.append("\(kbps) kbps")
     }
+
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
+  }
+
+  var audioQualitySummary: String? {
+    audioQualitySummary(detailed: AppThemeState.shared?.isShowFullAudioQualityDetails ?? false)
   }
 
   private static func normalizedCodecName(from mimeType: String?) -> String? {

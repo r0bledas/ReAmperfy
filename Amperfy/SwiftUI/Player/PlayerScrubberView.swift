@@ -102,18 +102,25 @@ struct PlayerScrubberView: View {
           }
         }
 
-        HStack(alignment: .center, spacing: 8) {
-          Text(Int(displayedElapsed).asColonDurationString)
-            .font(.caption.weight(.medium).monospacedDigit())
-            .foregroundStyle(.secondary)
+        ZStack {
+          HStack(alignment: .center) {
+            Text(Int(displayedElapsed).asColonDurationString)
+              .font(.caption.weight(.medium).monospacedDigit())
+              .foregroundStyle(.secondary)
 
-          Spacer(minLength: 4)
+            Spacer(minLength: 8)
+
+            Text("-" + Int(displayedRemaining).asColonDurationString)
+              .font(.caption.weight(.medium).monospacedDigit())
+              .foregroundStyle(.secondary)
+          }
 
           if let qualityText, let onQualityTap {
             Button(action: onQualityTap) {
               Text(qualityText)
                 .font(.caption2.weight(.semibold).monospacedDigit())
                 .foregroundStyle(.secondary)
+                .lineLimit(1)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 3)
                 .background(Color.primary.opacity(0.12), in: Capsule())
@@ -121,12 +128,6 @@ struct PlayerScrubberView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Audio quality: \(qualityText). Show info.")
           }
-
-          Spacer(minLength: 4)
-
-          Text("-" + Int(displayedRemaining).asColonDurationString)
-            .font(.caption.weight(.medium).monospacedDigit())
-            .foregroundStyle(.secondary)
         }
       }
     }

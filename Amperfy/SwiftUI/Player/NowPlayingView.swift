@@ -41,6 +41,8 @@ struct NowPlayingView: View {
   private var centerMode: CenterMode = .artwork
   @State
   private var palette: ArtworkPalette = .fallback
+  @Namespace
+  private var artworkMorphNamespace
 
   private var isSleepTimerActive: Bool {
     _ = themeState.entityMutationRevision
@@ -80,7 +82,7 @@ struct NowPlayingView: View {
         case .lyrics:
           LyricsPlayerView(song: playerState.currentlyPlaying?.asSong, seekOnTap: true)
         case .queue:
-          QueuePlayerView()
+          QueuePlayerView(artworkNamespace: artworkMorphNamespace)
         case .visualizer:
           VisualizerPlayerView()
         }
@@ -92,7 +94,7 @@ struct NowPlayingView: View {
       }
 
       PlayerScrubberView(
-        qualityText: playerState.audioQualitySummary,
+        qualityText: playerState.audioQualitySummary(detailed: themeState.isShowFullAudioQualityDetails),
         onQualityTap: {
           if let playable = playerState.currentlyPlaying {
             coordinator.openInfo(for: playable)
@@ -265,37 +267,48 @@ struct NowPlayingView: View {
 
   // MARK: - Header Bar
 
+  private var headerContextTitle: String? {
+    let trimmed = playerState.contextName.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed != playerState.displayTitle else { return nil }
+    return trimmed
+  }
+
   private var headerBar: some View {
     HStack(spacing: 12) {
-      Menu {
-        Button {
-          playerState.setPlayerMode(.music)
+      if themeState.isShowMusicPodcastSwitcher {
+        Menu {
+          Button {
+            playerState.setPlayerMode(.music)
+          } label: {
+            Label("Music", systemImage: "music.note")
+          }
+          Button {
+            playerState.setPlayerMode(.podcast)
+          } label: {
+            Label("Podcasts", systemImage: "mic.fill")
+          }
         } label: {
-          Label("Music", systemImage: "music.note")
+          HStack(spacing: 6) {
+            Image(systemName: playerState.playerMode == .music ? "music.note" : "mic.fill")
+            Text(playerState.playerMode == .music ? "Music" : "Podcast")
+          }
+          .font(.subheadline.weight(.semibold))
+          .foregroundStyle(.primary)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .background(Color.primary.opacity(0.14), in: Capsule())
+          .frame(minHeight: 44)
+          .contentShape(Rectangle())
         }
-        Button {
-          playerState.setPlayerMode(.podcast)
-        } label: {
-          Label("Podcasts", systemImage: "mic.fill")
-        }
-      } label: {
-        HStack(spacing: 6) {
-          Image(systemName: playerState.playerMode == .music ? "music.note" : "mic.fill")
-          Text(playerState.playerMode == .music ? "Music" : "Podcast")
-        }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(.primary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(Color.primary.opacity(0.14), in: Capsule())
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
+      } else {
+        Color.clear
+          .frame(width: 44, height: 44)
       }
 
       Spacer(minLength: 4)
 
-      if !playerState.contextName.isEmpty {
-        Text(playerState.contextName)
+      if let contextTitle = headerContextTitle {
+        Text(contextTitle)
           .font(.subheadline.weight(.medium))
           .foregroundStyle(.secondary)
           .lineLimit(1)
@@ -306,9 +319,8 @@ struct NowPlayingView: View {
       Button {
         dismiss()
       } label: {
-        Image(systemName: "chevron.down.circle.fill")
-          .font(.system(size: 28))
-          .symbolRenderingMode(.hierarchical)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 18, weight: .semibold))
           .foregroundStyle(.primary)
           .frame(width: 44, height: 44)
           .contentShape(Rectangle())
@@ -334,6 +346,7 @@ struct NowPlayingView: View {
           )
         }
       }
+      .matchedGeometryEffect(id: "nowPlayingArtwork", in: artworkMorphNamespace)
       .aspectRatio(1, contentMode: .fit)
       .frame(maxWidth: 340, maxHeight: 340)
       .scaleEffect(playerState.isPlaying ? 1.0 : 0.90)
@@ -361,9 +374,8 @@ struct NowPlayingView: View {
   private var trackInfoRow: some View {
     HStack(alignment: .center, spacing: 12) {
       VStack(alignment: .leading, spacing: 3) {
-        Text(playerState.displayTitle)
-          .font(.title3.bold())
-          .lineLimit(1)
+        MarqueeText(text: playerState.displayTitle, font: .title3.bold())
+          .foregroundStyle(.primary)
 
         if let song = playerState.currentlyPlaying?.asSong {
           HStack(spacing: 4) {
@@ -446,12 +458,11 @@ struct NowPlayingView: View {
           Task { await playerState.toggleCurrentFavorite() }
         } label: {
           Image(systemName: playerState.isFavorite ? "heart.fill" : "heart")
-            .font(.system(size: 22, weight: .semibold))
+            .font(.system(size: 24, weight: .semibold))
             .foregroundStyle(playerState.isFavorite ? Color.pink : Color.primary.opacity(0.85))
-            .symbolEffect(.bounce, value: playerState.isFavorite)
+            .contentTransition(.identity)
             .frame(width: 44, height: 44)
-            .background(Color.primary.opacity(0.12), in: Circle())
-            .contentShape(Circle())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(playerState.isFavorite ? "Unfavorite" : "Favorite")
@@ -462,7 +473,7 @@ struct NowPlayingView: View {
           EntityMenuContent(container: playable)
           Divider()
           Button {
-            withAnimation {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
               centerMode = centerMode == .visualizer ? .artwork : .visualizer
             }
           } label: {
@@ -473,11 +484,10 @@ struct NowPlayingView: View {
           }
         } label: {
           Image(systemName: "ellipsis")
-            .font(.system(size: 18, weight: .bold))
+            .font(.system(size: 20, weight: .bold))
             .foregroundStyle(.primary)
             .frame(width: 44, height: 44)
-            .background(Color.primary.opacity(0.12), in: Circle())
-            .contentShape(Circle())
+            .contentShape(Rectangle())
         }
       }
     }
@@ -489,6 +499,7 @@ struct NowPlayingView: View {
     HStack(spacing: 22) {
       if themeState.isShowMusicPlayerSkipButtons, playerState.playerMode == .music {
         Button {
+          Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
           playerState.skipBackward()
         } label: {
           Image(systemName: "gobackward.10")
@@ -501,6 +512,7 @@ struct NowPlayingView: View {
       }
 
       Button {
+        Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
         playerState.playPreviousOrReplay()
       } label: {
         Image(systemName: playerState.playerMode == .music ? "backward.fill" : "gobackward.15")
@@ -512,10 +524,13 @@ struct NowPlayingView: View {
       .accessibilityLabel(playerState.playerMode == .music ? "Previous" : "Skip Back 15 Seconds")
 
       Button {
+        Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
         playerState.togglePlayPause()
       } label: {
         Image(systemName: playPauseIcon)
           .font(.system(size: 56, weight: .semibold))
+          .contentTransition(.identity)
+          .transaction { $0.animation = nil }
           .frame(width: 76, height: 76)
           .contentShape(Circle())
       }
@@ -523,6 +538,7 @@ struct NowPlayingView: View {
       .accessibilityLabel(playerState.isPlaying ? "Pause" : "Play")
 
       Button {
+        Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
         if playerState.playerMode == .music {
           playerState.playNext()
         } else {
@@ -539,6 +555,7 @@ struct NowPlayingView: View {
 
       if themeState.isShowMusicPlayerSkipButtons, playerState.playerMode == .music {
         Button {
+          Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
           playerState.skipForward()
         } label: {
           Image(systemName: "goforward.10")
@@ -564,26 +581,58 @@ struct NowPlayingView: View {
 
   private var bottomUtilityBar: some View {
     HStack {
-      Button {
-        withAnimation(.easeInOut(duration: 0.2)) {
-          centerMode = centerMode == .lyrics ? .artwork : .lyrics
+      if themeState.isShowLyricsButton {
+        Button {
+          withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            centerMode = centerMode == .lyrics ? .artwork : .lyrics
+          }
+        } label: {
+          Image(systemName: "quote.bubble")
+            .font(.system(size: 22, weight: .medium))
+            .foregroundStyle(centerMode == .lyrics ? Color.primary : Color.secondary)
+            .frame(width: 48, height: 44)
+            .background(
+              centerMode == .lyrics ? Color.primary.opacity(0.18) : Color.clear,
+              in: Circle()
+            )
+            .contentShape(Rectangle())
         }
-      } label: {
-        Image(systemName: "quote.bubble")
-          .font(.system(size: 22, weight: .medium))
-          .foregroundStyle(centerMode == .lyrics ? Color.primary : Color.secondary)
-          .frame(width: 48, height: 44)
-          .background(
-            centerMode == .lyrics ? Color.primary.opacity(0.18) : Color.clear,
-            in: Circle()
-          )
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .disabled(playerState.playerMode != .music || playerState.isLiveRadio)
-      .accessibilityLabel("Lyrics")
+        .buttonStyle(.plain)
+        .disabled(playerState.playerMode != .music || playerState.isLiveRadio)
+        .accessibilityLabel("Lyrics")
 
-      Spacer()
+        Spacer()
+      }
+
+      if themeState.isShowSpeedControlInPlayer, !playerState.isLiveRadio {
+        Menu {
+          ForEach(PlaybackRate.allCases, id: \.self) { rate in
+            Button {
+              playerState.setPlaybackRate(rate)
+            } label: {
+              if playerState.playbackRate == rate {
+                Label(rate.description, systemImage: "checkmark")
+              } else {
+                Text(rate.description)
+              }
+            }
+          }
+        } label: {
+          Text(playerState.playbackRate.description)
+            .font(.subheadline.weight(.semibold).monospacedDigit())
+            .foregroundStyle(playerState.playbackRate != .one ? Color.primary : Color.secondary)
+            .frame(minWidth: 44, minHeight: 44)
+            .padding(.horizontal, 6)
+            .background(
+              playerState.playbackRate != .one ? Color.primary.opacity(0.18) : Color.clear,
+              in: Capsule()
+            )
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Playback Speed")
+
+        Spacer()
+      }
 
       AirPlayRoutePickerView()
         .frame(width: 48, height: 44)
@@ -681,7 +730,7 @@ struct NowPlayingView: View {
       Spacer()
 
       Button {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
           centerMode = centerMode == .queue ? .artwork : .queue
         }
       } label: {
@@ -729,5 +778,101 @@ struct NowPlayingView: View {
       systemImage: "moon.zzz.fill",
       style: .info
     )
+  }
+}
+
+// MARK: - MarqueeText
+
+/// Spotify-style back-and-forth sliding text with subtle edge alpha fades when overflowing.
+struct MarqueeText: View {
+  let text: String
+  let font: Font
+
+  @State
+  private var textWidth: CGFloat = 0
+  @State
+  private var containerWidth: CGFloat = 0
+  @State
+  private var offset: CGFloat = 0
+  @Environment(\.accessibilityReduceMotion)
+  private var reduceMotion
+
+  private var overflow: CGFloat {
+    max(textWidth - containerWidth, 0)
+  }
+
+  private var needsScroll: Bool {
+    overflow > 2 && !reduceMotion
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      let width = geo.size.width
+      Text(text)
+        .font(font)
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
+        .background(
+          GeometryReader { textGeo in
+            Color.clear
+              .onAppear {
+                textWidth = textGeo.size.width
+                containerWidth = width
+              }
+              .onChange(of: textGeo.size.width) { _, newW in
+                textWidth = newW
+              }
+          }
+        )
+        .offset(x: needsScroll ? offset : 0)
+        .frame(width: width, alignment: .leading)
+        .clipped()
+        .mask {
+          if needsScroll {
+            HStack(spacing: 0) {
+              LinearGradient(
+                colors: [offset < -1 ? .clear : .black, .black],
+                startPoint: .leading,
+                endPoint: .trailing
+              )
+              .frame(width: 14)
+
+              Color.black
+
+              LinearGradient(
+                colors: [.black, offset > -(overflow - 1) ? .clear : .black],
+                startPoint: .leading,
+                endPoint: .trailing
+              )
+              .frame(width: 16)
+            }
+          } else {
+            Color.black
+          }
+        }
+        .onChange(of: width) { _, newW in
+          containerWidth = newW
+        }
+    }
+    .frame(height: 28)
+    .task(id: "\(text)|\(Int(overflow))|\(reduceMotion)") {
+      offset = 0
+      guard needsScroll else { return }
+      let distance = overflow
+      let travelDuration = max(Double(distance) / 28.0, 1.8)
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .seconds(1.8))
+        guard !Task.isCancelled else { break }
+        withAnimation(.easeInOut(duration: travelDuration)) {
+          offset = -distance
+        }
+        try? await Task.sleep(for: .seconds(travelDuration + 1.6))
+        guard !Task.isCancelled else { break }
+        withAnimation(.easeInOut(duration: travelDuration)) {
+          offset = 0
+        }
+        try? await Task.sleep(for: .seconds(travelDuration))
+      }
+    }
   }
 }

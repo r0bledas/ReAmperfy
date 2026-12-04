@@ -127,4 +127,12 @@ final class Settings: ObservableObject {
   var isShowRowFavoriteButton = false
   @Published
   var isAlwaysShowSongArtwork = false
+  @Published
+  var isShowFullAudioQualityDetails = false
+  @Published
+  var isShowLyricsButton = true
+  @Published
+  var isShowSpeedControlInPlayer = false
+  @Published
+  var isShowMusicPodcastSwitcher = true
 }

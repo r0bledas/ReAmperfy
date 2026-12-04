@@ -39,6 +39,10 @@ final class AppThemeState {
   var isHapticsEnabled = true
   var isShowRowFavoriteButton = false
   var isAlwaysShowSongArtwork = false
+  var isShowFullAudioQualityDetails = false
+  var isShowLyricsButton = true
+  var isShowSpeedControlInPlayer = false
+  var isShowMusicPodcastSwitcher = true
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
@@ -83,6 +87,10 @@ final class AppThemeState {
     isHapticsEnabled = user.isHapticsEnabled
     isShowRowFavoriteButton = UserDefaults.standard.bool(forKey: AppSettingsBridge.showRowFavoriteButtonKey)
     isAlwaysShowSongArtwork = UserDefaults.standard.bool(forKey: AppSettingsBridge.alwaysShowSongArtworkKey)
+    isShowFullAudioQualityDetails = UserDefaults.standard.bool(forKey: AppSettingsBridge.showFullAudioQualityDetailsKey)
+    isShowLyricsButton = UserDefaults.standard.object(forKey: AppSettingsBridge.showLyricsButtonKey) as? Bool ?? true
+    isShowSpeedControlInPlayer = UserDefaults.standard.bool(forKey: AppSettingsBridge.showSpeedControlInPlayerKey)
+    isShowMusicPodcastSwitcher = UserDefaults.standard.object(forKey: AppSettingsBridge.showMusicPodcastSwitcherKey) as? Bool ?? true
     isAutoplayEnabled = user.isAutoplayEnabled
     if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
@@ -105,6 +113,10 @@ final class AppSettingsBridge: NSObject {
   static let showRowFavoriteButtonKey = "reamperfy.showRowFavoriteButton"
   static let alwaysShowSongArtworkKey = "reamperfy.alwaysShowSongArtwork"
   static let nonstopPlaybackModeKey = "reamperfy.nonstopPlaybackMode"
+  static let showFullAudioQualityDetailsKey = "reamperfy.showFullAudioQualityDetails"
+  static let showLyricsButtonKey = "reamperfy.showLyricsButton"
+  static let showSpeedControlInPlayerKey = "reamperfy.showSpeedControlInPlayer"
+  static let showMusicPodcastSwitcherKey = "reamperfy.showMusicPodcastSwitcher"
 
   let settings = Settings()
   let themeState: AppThemeState
@@ -473,6 +485,42 @@ final class AppSettingsBridge: NSObject {
         themeState.isAlwaysShowSongArtwork = newValue
       }
       .store(in: &cancellables)
+
+    settings.$isShowFullAudioQualityDetails
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showFullAudioQualityDetailsKey)
+        themeState.isShowFullAudioQualityDetails = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$isShowLyricsButton
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showLyricsButtonKey)
+        themeState.isShowLyricsButton = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$isShowSpeedControlInPlayer
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showSpeedControlInPlayerKey)
+        themeState.isShowSpeedControlInPlayer = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$isShowMusicPodcastSwitcher
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.showMusicPodcastSwitcherKey)
+        themeState.isShowMusicPodcastSwitcher = newValue
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -509,6 +557,10 @@ final class AppSettingsBridge: NSObject {
     settings.textSize = user.textSize
     settings.isShowRowFavoriteButton = UserDefaults.standard.bool(forKey: Self.showRowFavoriteButtonKey)
     settings.isAlwaysShowSongArtwork = UserDefaults.standard.bool(forKey: Self.alwaysShowSongArtworkKey)
+    settings.isShowFullAudioQualityDetails = UserDefaults.standard.bool(forKey: Self.showFullAudioQualityDetailsKey)
+    settings.isShowLyricsButton = UserDefaults.standard.object(forKey: Self.showLyricsButtonKey) as? Bool ?? true
+    settings.isShowSpeedControlInPlayer = UserDefaults.standard.bool(forKey: Self.showSpeedControlInPlayerKey)
+    settings.isShowMusicPodcastSwitcher = UserDefaults.standard.object(forKey: Self.showMusicPodcastSwitcherKey) as? Bool ?? true
     if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
       settings.nonstopPlaybackMode = mode

@@ -116,6 +116,8 @@ final class NoticeCenter {
 struct NoticeBannerOverlay: View {
   @Environment(NoticeCenter.self)
   private var noticeCenter
+  @State
+  private var dragOffset: CGFloat = 0
 
   var body: some View {
     VStack {
@@ -148,19 +150,34 @@ struct NoticeBannerOverlay: View {
         .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
         .padding(.horizontal, 16)
         .padding(.top, 8)
+        .offset(y: min(dragOffset, 12))
+        .opacity(dragOffset < 0 ? max(0.3, 1.0 + Double(dragOffset) / 80.0) : 1.0)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .transition(.move(edge: .top).combined(with: .opacity))
         .onTapGesture {
+          dragOffset = 0
           noticeCenter.dismiss()
         }
-        .gesture(
-          DragGesture(minimumDistance: 10)
+        .highPriorityGesture(
+          DragGesture(minimumDistance: 6)
+            .onChanged { value in
+              dragOffset = value.translation.height
+            }
             .onEnded { value in
-              if value.translation.height < -10 {
+              if value.translation.height < -14 || value.predictedEndTranslation.height < -40 {
+                dragOffset = 0
                 noticeCenter.dismiss()
+              } else {
+                withAnimation(.spring(response: 0.25, dampingFraction: 0.8)) {
+                  dragOffset = 0
+                }
               }
             }
         )
+        .onChange(of: notice.id) { _, _ in
+          dragOffset = 0
+        }
       }
       Spacer()
     }

@@ -114,7 +114,7 @@ struct PlaylistsView: View {
               Text("Duration").tag(PlaylistSortType.duration)
             }
           } label: {
-            Image(systemName: "line.3.horizontal.decrease.circle")
+            Image(systemName: "arrow.up.arrow.down")
           }
         }
       }

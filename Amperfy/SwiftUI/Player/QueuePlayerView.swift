@@ -14,100 +14,23 @@ import AmperfyKit
 import SwiftUI
 
 struct QueuePlayerView: View {
+  var artworkNamespace: Namespace.ID?
+
   @Environment(PlayerState.self)
   private var playerState
   @Environment(AppThemeState.self)
   private var themeState
   @State
-  private var showPreviousHistory = false
-  @State
   private var editMode: EditMode = .inactive
+  @State
+  private var didScrollToCurrent = false
 
   var body: some View {
-    List {
-      if let current = playerState.currentlyPlaying {
-        Section {
-          HStack(spacing: 12) {
-            EntityArtworkView(entity: current, cornerRadius: 8)
-              .frame(width: 48, height: 48)
-            VStack(alignment: .leading, spacing: 2) {
-              Text(playerState.displayTitle)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-              Text(playerState.displaySubtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
-            Spacer()
-            NowPlayingIndicatorView(isPlaying: playerState.isPlaying, color: themeState.accentColor)
-              .frame(width: 18, height: 18)
-          }
-          .padding(.vertical, 2)
-          .listRowBackground(Color.clear)
-        } header: {
-          HStack {
-            Text("Now Playing")
-            Spacer()
-            if !playerState.userQueue.isEmpty || !playerState.nextQueue.isEmpty {
-              Button(editMode == .active ? "Done" : "Reorder") {
-                withAnimation {
-                  editMode = editMode == .active ? .inactive : .active
-                }
-              }
-              .font(.caption.weight(.semibold))
-            }
-          }
-        }
-      }
-
-      // Shuffle / Repeat / Autoplay quick bar
-      if playerState.playerMode == .music {
-        Section {
-          HStack(spacing: 10) {
-            if themeState.isPlayerShuffleButtonEnabled {
-              Button {
-                playerState.toggleShuffle()
-              } label: {
-                Label("Shuffle", systemImage: "shuffle")
-                  .font(.caption.weight(.semibold))
-                  .frame(maxWidth: .infinity)
-                  .padding(.vertical, 8)
-              }
-              .buttonStyle(.bordered)
-              .tint(playerState.isShuffle ? themeState.accentColor : .secondary)
-            }
-
-            Button {
-              playerState.cycleRepeatMode()
-            } label: {
-              Label(repeatTitle, systemImage: repeatIcon)
-                .font(.caption.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-            .buttonStyle(.bordered)
-            .tint(playerState.repeatMode != .off ? themeState.accentColor : .secondary)
-
-            Button {
-              playerState.toggleAutoplay()
-            } label: {
-              Label("Autoplay", systemImage: "infinity")
-                .font(.caption.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
-            }
-            .buttonStyle(.bordered)
-            .tint(playerState.isAutoplayEnabled ? themeState.accentColor : .secondary)
-          }
-          .listRowBackground(Color.clear)
-          .listRowSeparator(.hidden)
-        }
-      }
-
-      if !playerState.prevQueue.isEmpty {
-        Section {
-          DisclosureGroup("Previously Played (\(playerState.prevQueue.count))", isExpanded: $showPreviousHistory) {
+    ScrollViewReader { proxy in
+      List {
+        // Canonical History above Now Playing (oldest at top -> most recent right above Now Playing)
+        if !playerState.prevQueue.isEmpty {
+          Section {
             ForEach(Array(playerState.prevQueue.enumerated()), id: \.offset) { idx, item in
               queueRow(item: item) {
                 playerState.play(playerIndex: PlayerIndex(queueType: .prev, index: idx))
@@ -118,86 +41,204 @@ struct QueuePlayerView: View {
                 playerState.removePlayable(at: PlayerIndex(queueType: .prev, index: idx))
               }
             }
+          } header: {
+            Text("Previously Played")
+              .foregroundStyle(.secondary)
           }
         }
-      }
 
-      if !playerState.userQueue.isEmpty {
-        Section {
-          ForEach(Array(playerState.userQueue.enumerated()), id: \.offset) { idx, item in
-            queueRow(item: item) {
-              playerState.play(playerIndex: PlayerIndex(queueType: .user, index: idx))
+        if let current = playerState.currentlyPlaying {
+          Section {
+            HStack(spacing: 12) {
+              Group {
+                if let ns = artworkNamespace {
+                  EntityArtworkView(entity: current, cornerRadius: 8)
+                    .matchedGeometryEffect(id: "nowPlayingArtwork", in: ns)
+                } else {
+                  EntityArtworkView(entity: current, cornerRadius: 8)
+                }
+              }
+              .frame(width: 48, height: 48)
+
+              VStack(alignment: .leading, spacing: 2) {
+                Text(playerState.displayTitle)
+                  .font(.subheadline.weight(.semibold))
+                  .lineLimit(1)
+                Text(playerState.displaySubtitle)
+                  .font(.caption)
+                  .foregroundStyle(.secondary)
+                  .lineLimit(1)
+              }
+              Spacer()
+              NowPlayingIndicatorView(isPlaying: playerState.isPlaying, color: .white)
+                .frame(width: 18, height: 18)
+            }
+            .padding(.vertical, 2)
+            .listRowBackground(Color.clear)
+            .id("nowPlayingSection")
+          } header: {
+            HStack {
+              Text("Now Playing")
+                .foregroundStyle(.secondary)
+              Spacer()
+              if !playerState.userQueue.isEmpty || !playerState.nextQueue.isEmpty {
+                Button(editMode == .active ? "Done" : "Reorder") {
+                  withAnimation {
+                    editMode = editMode == .active ? .inactive : .active
+                  }
+                }
+                .font(.caption.weight(.semibold))
+              }
             }
           }
-          .onMove { from, to in
-            guard let source = from.first else { return }
-            let dest = to > source ? to - 1 : to
-            guard source != dest else { return }
-            playerState.movePlayable(
-              from: PlayerIndex(queueType: .user, index: source),
-              to: PlayerIndex(queueType: .user, index: dest)
-            )
+        }
+
+        // Clean icon-only Shuffle / Repeat / Autoplay pill bar (zero text truncation)
+        if playerState.playerMode == .music {
+          Section {
+            HStack(spacing: 10) {
+              if themeState.isPlayerShuffleButtonEnabled {
+                modePillButton(
+                  icon: "shuffle",
+                  isActive: playerState.isShuffle,
+                  accessibilityLabel: playerState.isShuffle ? "Shuffle On" : "Shuffle Off"
+                ) {
+                  Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
+                  playerState.toggleShuffle()
+                }
+              }
+
+              modePillButton(
+                icon: repeatIcon,
+                isActive: playerState.repeatMode != .off,
+                accessibilityLabel: repeatTitle
+              ) {
+                Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
+                playerState.cycleRepeatMode()
+              }
+
+              modePillButton(
+                icon: "infinity",
+                isActive: playerState.isAutoplayEnabled,
+                accessibilityLabel: playerState.isAutoplayEnabled ? "Nonstop Playback On" : "Nonstop Playback Off"
+              ) {
+                Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
+                playerState.toggleAutoplay()
+              }
+            }
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
           }
-          .onDelete { offsets in
-            for idx in offsets.sorted(by: >) {
-              playerState.removePlayable(at: PlayerIndex(queueType: .user, index: idx))
+        }
+
+        if !playerState.userQueue.isEmpty {
+          Section {
+            ForEach(Array(playerState.userQueue.enumerated()), id: \.offset) { idx, item in
+              queueRow(item: item) {
+                playerState.play(playerIndex: PlayerIndex(queueType: .user, index: idx))
+              }
+            }
+            .onMove { from, to in
+              guard let source = from.first else { return }
+              let dest = to > source ? to - 1 : to
+              guard source != dest else { return }
+              playerState.movePlayable(
+                from: PlayerIndex(queueType: .user, index: source),
+                to: PlayerIndex(queueType: .user, index: dest)
+              )
+            }
+            .onDelete { offsets in
+              for idx in offsets.sorted(by: >) {
+                playerState.removePlayable(at: PlayerIndex(queueType: .user, index: idx))
+              }
+            }
+          } header: {
+            HStack {
+              Text("Playing Next")
+                .foregroundStyle(.secondary)
+              Spacer()
+              Button("Clear") {
+                playerState.clearUserQueue()
+              }
+              .font(.caption.weight(.semibold))
+            }
+          }
+        }
+
+        Section {
+          if playerState.nextQueue.isEmpty {
+            Text("End of Queue")
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+              .listRowBackground(Color.clear)
+          } else {
+            ForEach(Array(playerState.nextQueue.enumerated()), id: \.offset) { idx, item in
+              queueRow(item: item) {
+                playerState.play(playerIndex: PlayerIndex(queueType: .next, index: idx))
+              }
+            }
+            .onMove { from, to in
+              guard let source = from.first else { return }
+              let dest = to > source ? to - 1 : to
+              guard source != dest else { return }
+              playerState.movePlayable(
+                from: PlayerIndex(queueType: .next, index: source),
+                to: PlayerIndex(queueType: .next, index: dest)
+              )
+            }
+            .onDelete { offsets in
+              for idx in offsets.sorted(by: >) {
+                playerState.removePlayable(at: PlayerIndex(queueType: .next, index: idx))
+              }
             }
           }
         } header: {
           HStack {
-            Text("Playing Next")
+            Text(playerState.contextName.isEmpty ? "Continue Playing" : "From \(playerState.contextName)")
+              .foregroundStyle(.secondary)
             Spacer()
-            Button("Clear") {
-              playerState.clearUserQueue()
+            if !playerState.nextQueue.isEmpty {
+              Button("Clear") {
+                playerState.clearContextQueue()
+              }
+              .font(.caption.weight(.semibold))
             }
-            .font(.caption.weight(.semibold))
           }
         }
       }
-
-      Section {
-        if playerState.nextQueue.isEmpty {
-          Text("End of Queue")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .listRowBackground(Color.clear)
-        } else {
-          ForEach(Array(playerState.nextQueue.enumerated()), id: \.offset) { idx, item in
-            queueRow(item: item) {
-              playerState.play(playerIndex: PlayerIndex(queueType: .next, index: idx))
-            }
-          }
-          .onMove { from, to in
-            guard let source = from.first else { return }
-            let dest = to > source ? to - 1 : to
-            guard source != dest else { return }
-            playerState.movePlayable(
-              from: PlayerIndex(queueType: .next, index: source),
-              to: PlayerIndex(queueType: .next, index: dest)
-            )
-          }
-          .onDelete { offsets in
-            for idx in offsets.sorted(by: >) {
-              playerState.removePlayable(at: PlayerIndex(queueType: .next, index: idx))
-            }
-          }
-        }
-      } header: {
-        HStack {
-          Text(playerState.contextName.isEmpty ? "Continue Playing" : "From \(playerState.contextName)")
-          Spacer()
-          if !playerState.nextQueue.isEmpty {
-            Button("Clear") {
-              playerState.clearContextQueue()
-            }
-            .font(.caption.weight(.semibold))
-          }
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
+      .environment(\.editMode, $editMode)
+      .onAppear {
+        guard !didScrollToCurrent, !playerState.prevQueue.isEmpty else { return }
+        didScrollToCurrent = true
+        DispatchQueue.main.async {
+          proxy.scrollTo("nowPlayingSection", anchor: .top)
         }
       }
     }
-    .listStyle(.plain)
-    .scrollContentBackground(.hidden)
-    .environment(\.editMode, $editMode)
+  }
+
+  private func modePillButton(
+    icon: String,
+    isActive: Bool,
+    accessibilityLabel: String,
+    action: @escaping () -> ()
+  ) -> some View {
+    Button(action: action) {
+      Image(systemName: icon)
+        .font(.system(size: 18, weight: .semibold))
+        .foregroundStyle(isActive ? Color.white : Color.primary.opacity(0.75))
+        .frame(maxWidth: .infinity)
+        .frame(height: 40)
+        .background(
+          isActive ? Color.white.opacity(0.28) : Color.primary.opacity(0.12),
+          in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(accessibilityLabel)
   }
 
   private var repeatTitle: String {
