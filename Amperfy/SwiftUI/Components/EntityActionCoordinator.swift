@@ -35,7 +35,26 @@ enum EntityActionCoordinator {
     playerState: PlayerState
   ) {
     if let customContext {
-      playerState.play(context: customContext)
+      if customContext.index == 0, customContext.playables.count > 40 {
+        let initialBatchSize = 35
+        let firstBatch = Array(customContext.playables.prefix(initialBatchSize))
+        let remaining = Array(
+          customContext.playables.dropFirst(initialBatchSize)
+            .prefix(playerState.player.maxSongsToAddOnce - initialBatchSize)
+        )
+        let seed = firstBatch.first
+        playerState.play(context: PlayContext(name: customContext.name, playables: firstBatch))
+        if !remaining.isEmpty {
+          Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(220))
+            guard playerState.currentlyPlaying == seed else { return }
+            playerState.player.appendContextQueue(playables: remaining)
+            playerState.syncQueues()
+          }
+        }
+      } else {
+        playerState.play(context: customContext)
+      }
     } else {
       let playables = filteredPlayables(for: container)
       guard !playables.isEmpty else { return }
@@ -45,7 +64,7 @@ enum EntityActionCoordinator {
         let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
         switch mode {
         case .wholeLibrary:
-          let continuation = randomLibrarySongs(excluding: song, count: 50)
+          let continuation = randomLibrarySongs(excluding: song, count: 30)
           var all: [AbstractPlayable] = [song]
           all.append(contentsOf: continuation)
           playerState.play(context: PlayContext(name: "Library Shuffle", playables: all))
@@ -53,6 +72,23 @@ enum EntityActionCoordinator {
           playerState.play(context: PlayContext(containable: container, playables: playables))
           Task { @MainActor in
             await appendNonstopContinuation(for: song, mode: .relatedSongs, playerState: playerState)
+          }
+        }
+      } else if playables.count > 40 {
+        let initialBatchSize = 35
+        let firstBatch = Array(playables.prefix(initialBatchSize))
+        let remaining = Array(
+          playables.dropFirst(initialBatchSize)
+            .prefix(playerState.player.maxSongsToAddOnce - initialBatchSize)
+        )
+        let seed = firstBatch.first
+        playerState.play(context: PlayContext(name: container.name, playables: firstBatch))
+        if !remaining.isEmpty {
+          Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(220))
+            guard playerState.currentlyPlaying == seed else { return }
+            playerState.player.appendContextQueue(playables: remaining)
+            playerState.syncQueues()
           }
         }
       } else {
@@ -110,12 +146,37 @@ enum EntityActionCoordinator {
     customContext: PlayContext? = nil,
     playerState: PlayerState
   ) {
+    let sourcePlayables: [AbstractPlayable]
+    let contextName: String
     if let customContext {
-      playerState.playShuffled(context: customContext)
+      sourcePlayables = customContext.playables
+      contextName = customContext.name
     } else {
-      let playables = filteredPlayables(for: container)
-      guard !playables.isEmpty else { return }
-      playerState.playShuffled(context: PlayContext(containable: container, playables: playables))
+      sourcePlayables = filteredPlayables(for: container)
+      contextName = container.name
+    }
+    guard !sourcePlayables.isEmpty else { return }
+
+    let initialBatchSize = 35
+    if sourcePlayables.count > initialBatchSize {
+      // Fast in-memory shuffle + instant playback of first 35 items, deferring the rest
+      // so CoreData doesn't block the main thread inserting & duplicating hundreds of queue rows.
+      let shuffled = sourcePlayables.shuffled()
+      let firstBatch = Array(shuffled.prefix(initialBatchSize))
+      let remaining = Array(shuffled.dropFirst(initialBatchSize).prefix(playerState.player.maxSongsToAddOnce - initialBatchSize))
+      let seed = firstBatch.first
+      playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
+      if !remaining.isEmpty {
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(220))
+          guard playerState.currentlyPlaying == seed else { return }
+          playerState.player.appendContextQueue(playables: remaining)
+          playerState.syncQueues()
+        }
+      }
+    } else {
+      let shuffled = sourcePlayables.shuffled()
+      playerState.play(context: PlayContext(name: contextName, playables: shuffled))
     }
     vibrate(.light)
   }

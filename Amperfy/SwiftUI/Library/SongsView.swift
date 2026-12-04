@@ -222,37 +222,72 @@ struct SongsView: View {
   }
 
   private func playAll(shuffled: Bool) {
-    let slice = songMOs.prefix(playerState.player.maxSongsToAddOnce).map { Song(managedObject: $0) }
-    guard !slice.isEmpty else { return }
-    let ctx = PlayContext(
-      name: category == .favorites ? "Favorite Songs" : "Songs",
-      playables: slice
-    )
+    let all = songMOs
+    guard !all.isEmpty else { return }
+    let contextName = category == .favorites ? "Favorite Songs" : "Songs"
+    let maxTotal = min(all.count, playerState.player.maxSongsToAddOnce)
+    let initialBatchSize = 30
+
     if shuffled {
-      playerState.playShuffled(context: ctx)
+      // Sample uniformly across the ENTIRE song list in memory (<1ms), then start immediately with 30 songs
+      var indices = Array(all.indices)
+      indices.shuffle()
+      let chosen = indices.prefix(maxTotal)
+      let firstBatch = chosen.prefix(initialBatchSize).map { Song(managedObject: all[$0]) }
+      let remaining = chosen.dropFirst(initialBatchSize).map { Song(managedObject: all[$0]) }
+      guard let seedSong = firstBatch.first else { return }
+
+      playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
+      if !remaining.isEmpty {
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(220))
+          guard playerState.currentlyPlaying?.asSong == seedSong else { return }
+          playerState.player.appendContextQueue(playables: remaining)
+          playerState.syncQueues()
+        }
+      }
     } else {
-      playerState.play(context: ctx)
+      let firstBatch = all.prefix(min(initialBatchSize, maxTotal)).map { Song(managedObject: $0) }
+      let remaining = all.dropFirst(initialBatchSize).prefix(max(maxTotal - initialBatchSize, 0))
+        .map { Song(managedObject: $0) }
+      guard let seedSong = firstBatch.first else { return }
+
+      playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
+      if !remaining.isEmpty {
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(220))
+          guard playerState.currentlyPlaying?.asSong == seedSong else { return }
+          playerState.player.appendContextQueue(playables: remaining)
+          playerState.syncQueues()
+        }
+      }
     }
   }
 
   private func playSong(songMO: SongMO) {
     let list = songMOs
+    let tappedSong = Song(managedObject: songMO)
     guard let index = list.firstIndex(where: { $0.objectID == songMO.objectID }) else {
-      EntityActionCoordinator.play(container: Song(managedObject: songMO), playerState: playerState)
+      EntityActionCoordinator.play(container: tappedSong, playerState: playerState)
       return
     }
-    let window = PlayContext.window(
-      count: list.count,
-      index: index,
-      maxCount: playerState.player.maxSongsToAddOnce
-    )
-    let slice = list[window.range].map { Song(managedObject: $0) }
-    let ctx = PlayContext(
-      name: category == .favorites ? "Favorite Songs" : "Songs",
-      index: window.index,
-      playables: slice
-    )
-    playerState.play(context: ctx)
+    let contextName = category == .favorites ? "Favorite Songs" : "Songs"
+    let initialAfter = 25
+    let endInitial = min(index + 1 + initialAfter, list.count)
+    let firstBatch = list[index ..< endInitial].map { Song(managedObject: $0) }
+
+    playerState.play(context: PlayContext(name: contextName, index: 0, playables: firstBatch))
+
+    let maxAfter = min(index + playerState.player.maxSongsToAddOnce, list.count)
+    if endInitial < maxAfter {
+      let remaining = list[endInitial ..< maxAfter].map { Song(managedObject: $0) }
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(220))
+        guard playerState.currentlyPlaying?.asSong == tappedSong else { return }
+        playerState.player.appendContextQueue(playables: remaining)
+        playerState.syncQueues()
+      }
+    }
   }
 
   private func rebuildController() {
