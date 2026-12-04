@@ -207,10 +207,17 @@ private struct SingleEntityArtworkView: View {
     return nil
   }
 
+  private var immediateOrLoadedImage: UIImage? {
+    if let path = imagePath, let cached = ArtworkImageCache.shared.cachedImage(for: path) {
+      return cached
+    }
+    return loadedImage
+  }
+
   var body: some View {
     ZStack {
-      if let loadedImage {
-        Image(uiImage: loadedImage)
+      if let displayImage = immediateOrLoadedImage {
+        Image(uiImage: displayImage)
           .resizable()
           .scaledToFill()
       } else {
@@ -245,12 +252,12 @@ private struct SingleEntityArtworkView: View {
         loadedImage = cached
         return
       }
-      loadedImage = nil
       if let img = await ArtworkImageCache.shared.loadImage(at: path) {
         guard !Task.isCancelled else { return }
         loadedImage = img
         return
       }
+      loadedImage = nil
     } else {
       loadedImage = nil
     }

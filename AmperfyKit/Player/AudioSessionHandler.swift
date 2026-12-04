@@ -28,6 +28,12 @@ public class AudioSessionHandler {
   var musicPlayer: AudioPlayer?
   var eventLogger: EventLogger?
 
+  private static let sessionQueue = DispatchQueue(
+    label: "com.reamperfy.audiosession",
+    qos: .userInitiated
+  )
+  private nonisolated let isSessionConfigured = Atomic<Bool>(wrappedValue: false)
+
   func configureObserverForAudioSessionInterruption() {
     NotificationCenter.default.addObserver(
       self,
@@ -41,6 +47,17 @@ public class AudioSessionHandler {
       name: AVAudioSession.routeChangeNotification,
       object: nil
     )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleMediaServicesReset),
+      name: AVAudioSession.mediaServicesWereResetNotification,
+      object: nil
+    )
+  }
+
+  @objc
+  private func handleMediaServicesReset(notification: NSNotification) {
+    isSessionConfigured.wrappedValue = false
   }
 
   @objc
@@ -58,6 +75,7 @@ public class AudioSessionHandler {
       // Audio has stopped, already inactive
       // Change state of UI, etc., to reflect non-playing state
       os_log(.info, "Audio Session: Audio interruption began")
+      isSessionConfigured.wrappedValue = false
       musicPlayer?.pause()
     case AVAudioSession.InterruptionType.ended:
       // Make session active
@@ -117,11 +135,23 @@ public class AudioSessionHandler {
   }
 
   func configureBackgroundPlayback() {
-    do {
-      try AVAudioSession.sharedInstance().setCategory(AVAudioSession.Category.playback)
-      try AVAudioSession.sharedInstance().setActive(true)
-    } catch {
-      eventLogger?.report(topic: "Audio Session", error: error)
+    guard !isSessionConfigured.wrappedValue else { return }
+    let flag = isSessionConfigured
+    let logger = eventLogger
+    Self.sessionQueue.async {
+      do {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playback {
+          try session.setCategory(.playback)
+        }
+        try session.setActive(true)
+        flag.wrappedValue = true
+      } catch {
+        flag.wrappedValue = false
+        Task { @MainActor in
+          logger?.report(topic: "Audio Session", error: error)
+        }
+      }
     }
   }
 }

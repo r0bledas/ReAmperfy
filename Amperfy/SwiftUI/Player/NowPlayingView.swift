@@ -230,6 +230,8 @@ struct NowPlayingView: View {
 
           if let playable = playerState.currentlyPlaying {
             EntityArtworkView(entity: playable, cornerRadius: 0)
+              .id(currentArtworkPath ?? "none")
+              .transition(.opacity)
               .scaledToFill()
               .frame(width: geo.size.width, height: geo.size.height)
               .clipped()
@@ -252,7 +254,8 @@ struct NowPlayingView: View {
         .clipped()
       }
       .ignoresSafeArea()
-      .animation(.easeInOut(duration: 0.65), value: palette)
+      .animation(.easeInOut(duration: 1.65), value: palette)
+      .animation(.easeInOut(duration: 1.65), value: currentArtworkPath)
     }
   }
 
@@ -324,8 +327,9 @@ struct NowPlayingView: View {
         dismiss()
       } label: {
         Image(systemName: "chevron.down")
-          .font(.system(size: 16, weight: .semibold))
-          .frame(width: 28, height: 28)
+          .font(.system(size: 20, weight: .bold))
+          .foregroundStyle(Color.white)
+          .frame(width: 34, height: 34)
       }
       .buttonStyle(.glass)
       .buttonBorderShape(.circle)
@@ -422,9 +426,9 @@ struct NowPlayingView: View {
           }
         } label: {
           Image(systemName: "ellipsis")
-            .font(.system(size: 18, weight: .bold))
-            .foregroundStyle(.primary)
-            .frame(width: 38, height: 38)
+            .font(.system(size: 22, weight: .bold))
+            .foregroundStyle(Color.white)
+            .frame(width: 40, height: 40)
             .contentShape(Rectangle())
         }
       }
@@ -563,8 +567,8 @@ struct NowPlayingView: View {
           }
         } label: {
           Image(systemName: "ellipsis")
-            .font(.system(size: 20, weight: .bold))
-            .foregroundStyle(.primary)
+            .font(.system(size: 24, weight: .bold))
+            .foregroundStyle(Color.white)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
         }

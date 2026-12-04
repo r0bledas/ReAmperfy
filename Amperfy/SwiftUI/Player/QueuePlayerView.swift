@@ -29,6 +29,8 @@ struct QueuePlayerView: View {
         // Canonical History above the active queue (oldest at top -> most recent right above)
         if !playerState.prevQueue.isEmpty {
           Section {
+            queueSectionDivider(title: "Previously Played")
+
             ForEach(Array(playerState.prevQueue.enumerated()), id: \.offset) { idx, item in
               queueRow(item: item) {
                 playerState.play(playerIndex: PlayerIndex(queueType: .prev, index: idx))
@@ -39,15 +41,23 @@ struct QueuePlayerView: View {
                 playerState.removePlayable(at: PlayerIndex(queueType: .prev, index: idx))
               }
             }
-          } header: {
-            Text("Previously Played")
-              .foregroundStyle(.secondary)
           }
         }
 
         // Clean icon-only Shuffle / Repeat / Autoplay pill bar (anchor point on open)
         if playerState.playerMode == .music {
           Section {
+            if !playerState.userQueue.isEmpty || !playerState.nextQueue.isEmpty {
+              queueSectionDivider(
+                title: "Queue",
+                actionTitle: editMode == .active ? "Done" : "Reorder"
+              ) {
+                withAnimation {
+                  editMode = editMode == .active ? .inactive : .active
+                }
+              }
+            }
+
             HStack(spacing: 10) {
               if themeState.isPlayerShuffleButtonEnabled {
                 modePillButton(
@@ -81,25 +91,15 @@ struct QueuePlayerView: View {
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
             .id("queueAnchor")
-          } header: {
-            if !playerState.userQueue.isEmpty || !playerState.nextQueue.isEmpty {
-              HStack {
-                Text("Queue")
-                  .foregroundStyle(.secondary)
-                Spacer()
-                Button(editMode == .active ? "Done" : "Reorder") {
-                  withAnimation {
-                    editMode = editMode == .active ? .inactive : .active
-                  }
-                }
-                .font(.caption.weight(.semibold))
-              }
-            }
           }
         }
 
         if !playerState.userQueue.isEmpty {
           Section {
+            queueSectionDivider(title: "Playing Next", actionTitle: "Clear") {
+              playerState.clearUserQueue()
+            }
+
             ForEach(Array(playerState.userQueue.enumerated()), id: \.offset) { idx, item in
               queueRow(item: item) {
                 playerState.play(playerIndex: PlayerIndex(queueType: .user, index: idx))
@@ -119,25 +119,22 @@ struct QueuePlayerView: View {
                 playerState.removePlayable(at: PlayerIndex(queueType: .user, index: idx))
               }
             }
-          } header: {
-            HStack {
-              Text("Playing Next")
-                .foregroundStyle(.secondary)
-              Spacer()
-              Button("Clear") {
-                playerState.clearUserQueue()
-              }
-              .font(.caption.weight(.semibold))
-            }
           }
         }
 
         Section {
+          queueSectionDivider(
+            title: playerState.contextName.isEmpty ? "Continue Playing" : "From \(playerState.contextName)",
+            actionTitle: playerState.nextQueue.isEmpty ? nil : "Clear",
+            action: playerState.nextQueue.isEmpty ? nil : { playerState.clearContextQueue() }
+          )
+
           if playerState.nextQueue.isEmpty {
             Text("End of Queue")
               .font(.subheadline)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Color.white.opacity(0.65))
               .listRowBackground(Color.clear)
+              .listRowSeparator(.hidden)
               .id(playerState.playerMode == .music ? "endOfQueue" : "queueAnchor")
           } else {
             ForEach(Array(playerState.nextQueue.enumerated()), id: \.offset) { idx, item in
@@ -160,22 +157,19 @@ struct QueuePlayerView: View {
               }
             }
           }
-        } header: {
-          HStack {
-            Text(playerState.contextName.isEmpty ? "Continue Playing" : "From \(playerState.contextName)")
-              .foregroundStyle(.secondary)
-            Spacer()
-            if !playerState.nextQueue.isEmpty {
-              Button("Clear") {
-                playerState.clearContextQueue()
-              }
-              .font(.caption.weight(.semibold))
-            }
-          }
         }
       }
       .listStyle(.plain)
       .scrollContentBackground(.hidden)
+      .mask {
+        VStack(spacing: 0) {
+          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+            .frame(height: 16)
+          Color.black
+          LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+            .frame(height: 20)
+        }
+      }
       .environment(\.editMode, $editMode)
       .onAppear {
         guard !didScrollToCurrent, !playerState.prevQueue.isEmpty else { return }
@@ -185,6 +179,40 @@ struct QueuePlayerView: View {
         }
       }
     }
+  }
+
+  private func queueSectionDivider(
+    title: String,
+    actionTitle: String? = nil,
+    action: (() -> ())? = nil
+  ) -> some View {
+    HStack(alignment: .firstTextBaseline) {
+      Text(title)
+        .font(.subheadline.weight(.bold))
+        .foregroundStyle(Color.white.opacity(0.92))
+        .lineLimit(1)
+      Spacer(minLength: 8)
+      if let actionTitle, let action {
+        Button(actionTitle, action: action)
+          .font(.caption.weight(.semibold))
+          .foregroundStyle(Color.white.opacity(0.85))
+          .buttonStyle(.plain)
+      }
+    }
+    .padding(.top, 10)
+    .padding(.bottom, 4)
+    .background(
+      LinearGradient(
+        colors: [Color.white.opacity(0.08), Color.clear],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .padding(.horizontal, -20)
+    )
+    .listRowBackground(Color.clear)
+    .listRowSeparator(.hidden)
+    .moveDisabled(true)
+    .deleteDisabled(true)
   }
 
   private func modePillButton(
