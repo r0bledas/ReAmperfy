@@ -526,10 +526,13 @@ class BackendAudioPlayer: NSObject {
     currentPlayable = playable
     streamTimeOffset = 0.0
     streamRestartRequest += 1
+    let currentRequest = streamRestartRequest
     shouldPlayAfterStreamRestart = nil
+    let wasPreviousFinished = isPreviousPlaylableFinshed
+    isPreviousPlaylableFinshed = false
     // offline, a stream preloaded before the switch only plays if the song was downloaded since,
     // like a song that is already streaming; otherwise the player stops at it
-    if isPreviousPlaylableFinshed, let nextPreloadedPlayable = nextPreloadedPlayable,
+    if wasPreviousFinished, let nextPreloadedPlayable = nextPreloadedPlayable,
        nextPreloadedPlayable == playable, nextPreloadedPlayable.isCached || !isOfflineMode {
       // Do nothing next preloaded playable has already been queued to player
       os_log(.default, "Play Preloaded: %s", nextPreloadedPlayable.displayString)
@@ -541,7 +544,6 @@ class BackendAudioPlayer: NSObject {
       perloadedStreamingBitrate = nil
       activeTranscodingFormat = preloadTranscodingFormat
       preloadTranscodingFormat = nil
-      isPreviousPlaylableFinshed = false
       currentReplayGainValue = nextPreloadedPlayable.replayGainTrackGain
       applyReplayGain()
       self.nextPreloadedPlayable = nil
@@ -599,6 +601,7 @@ class BackendAudioPlayer: NSObject {
           currentReplayGainValue = playable.replayGainTrackGain
           applyReplayGain()
           try await insertStreamPlayable(playable: playable)
+          guard currentRequest == self.streamRestartRequest else { return }
           isPlaying = shouldPlaybackStart
           if self.isAutoCachePlayedItems, !playable.isRadio,
              let accountInfo = playable.account?.info {
@@ -606,6 +609,7 @@ class BackendAudioPlayer: NSObject {
           }
           self.responder?.notifyItemPreparationFinished()
         } catch {
+          guard currentRequest == self.streamRestartRequest else { return }
           self.responder?.notifyErrorOccurred(error: error)
           self.responder?.notifyItemPreparationFinished()
           self.eventLogger.report(topic: "Player", error: error)
@@ -733,8 +737,8 @@ class BackendAudioPlayer: NSObject {
     }
     let request = streamRestartRequest
     let streamUrl = try await provideUrl()
-    // a preload requested before a stream restart would be queued behind the new stream
-    guard queueType == .play || request == streamRestartRequest else { return }
+    // Ignore stale URL responses if the user already skipped or restarted playback
+    guard request == streamRestartRequest else { return }
 
     if queueType == .play {
       os_log(

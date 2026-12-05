@@ -23,24 +23,23 @@ struct AccountToolbarButton: View {
   private var themeState
 
   var body: some View {
-    HStack(spacing: 8) {
+    Button {
+      coordinator.isAccountSheetPresented = true
+    } label: {
       if themeState.isOfflineMode {
-        Label("Offline", systemImage: "wifi.slash")
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(.orange)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 4)
-          .background(Color.orange.opacity(0.15), in: Capsule())
-      }
-
-      Button {
-        coordinator.isAccountSheetPresented = true
-      } label: {
+        HStack(spacing: 4) {
+          Image(systemName: "wifi.slash")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.orange)
+          Image(systemName: "person.crop.circle")
+            .font(.title3)
+        }
+      } else {
         Image(systemName: "person.crop.circle")
           .font(.title3)
       }
-      .accessibilityLabel("Account & Settings")
     }
+    .accessibilityLabel(themeState.isOfflineMode ? "Offline Mode — Account & Settings" : "Account & Settings")
   }
 }
 
@@ -150,6 +149,7 @@ struct AccountSwitcherSheet: View {
             isOn: Binding(
               get: { themeState.isOfflineMode },
               set: { newValue in
+                themeState.isOfflineMode = newValue
                 (UIApplication.shared.delegate as? AppDelegate)?
                   .switchOnlineOfflineMode(isOfflineMode: newValue)
               }
