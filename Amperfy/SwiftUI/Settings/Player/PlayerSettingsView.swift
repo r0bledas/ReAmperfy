@@ -25,6 +25,10 @@ import SwiftUI
 // MARK: - PlayerSettingsView
 
 struct PlayerSettingsView: View {
+  enum Destination: Hashable {
+    case playHistory
+  }
+
   @EnvironmentObject
   private var settings: Settings
 
@@ -143,9 +147,7 @@ struct PlayerSettingsView: View {
 
         SettingsSection(
           content: {
-            NavigationLink {
-              PlayHistorySettingsView()
-            } label: {
+            NavigationLink(value: Destination.playHistory) {
               SettingsRow(title: "Play History Retention") {
                 SecondaryText(settings.playHistoryPolicy.summary)
               }
@@ -241,6 +243,12 @@ struct PlayerSettingsView: View {
     }
     .navigationTitle("Player & Stream")
     .navigationBarTitleDisplayMode(.inline)
+    .navigationDestination(for: Destination.self) { destination in
+      switch destination {
+      case .playHistory:
+        PlayHistorySettingsView()
+      }
+    }
     .onAppear {
       appDelegate.userStatistics.visited(.settingsPlayer)
     }

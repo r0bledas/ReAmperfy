@@ -25,6 +25,10 @@ import SwiftUI
 // MARK: - DisplaySettingsView
 
 struct DisplaySettingsView: View {
+  enum Destination: Hashable {
+    case searchOrder
+  }
+
   @EnvironmentObject
   private var settings: Settings
 
@@ -224,9 +228,7 @@ struct DisplaySettingsView: View {
 
         SettingsSection(
           content: {
-            NavigationLink {
-              SearchCategoryOrderSettingsView()
-            } label: {
+            NavigationLink(value: Destination.searchOrder) {
               SettingsRow(title: "Search Results Order") {
                 SecondaryText(settings.searchCategoryOrder.map(\.title).joined(separator: " › "))
               }
@@ -273,6 +275,12 @@ struct DisplaySettingsView: View {
     }
     .navigationTitle("Display")
     .navigationBarTitleDisplayMode(.inline)
+    .navigationDestination(for: Destination.self) { destination in
+      switch destination {
+      case .searchOrder:
+        SearchCategoryOrderSettingsView()
+      }
+    }
   }
 }
 

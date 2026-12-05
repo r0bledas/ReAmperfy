@@ -64,17 +64,18 @@ struct MainShellView: View {
     #else
       .safeAreaInset(edge: .bottom) {
         MiniPlayerBar()
-          .frame(height: 54)
+          .frame(height: 64)
           .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
           .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
               .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
           )
           .padding(.horizontal, 16)
-          .padding(.bottom, 8)
+          .padding(.bottom, 10)
       }
       .sheet(isPresented: $bindableCoordinator.isNowPlayingPresented) {
         NowPlayingView(account: account)
+          .frame(minWidth: 460, idealWidth: 520, minHeight: 680, idealHeight: 740)
       }
     #endif
     .sheet(isPresented: $bindableCoordinator.isSettingsPresented) {

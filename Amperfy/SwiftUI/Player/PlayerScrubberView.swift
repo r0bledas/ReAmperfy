@@ -133,3 +133,90 @@ struct PlayerScrubberView: View {
     }
   }
 }
+
+// MARK: - PlayerVolumeBar
+
+/// Lightweight, crash-free drag-gesture volume bar for Mac Catalyst (avoids SwiftUI Slider quirks).
+struct PlayerVolumeBar: View {
+  var compact: Bool = false
+
+  @Environment(PlayerState.self)
+  private var playerState
+  @State
+  private var isDragging = false
+  @State
+  private var previousNonZeroVolume: Float = 0.7
+
+  private var speakerIcon: String {
+    if playerState.volume <= 0.01 {
+      return "speaker.slash.fill"
+    } else if playerState.volume < 0.35 {
+      return "speaker.wave.1.fill"
+    } else if playerState.volume < 0.7 {
+      return "speaker.wave.2.fill"
+    }
+    return "speaker.wave.3.fill"
+  }
+
+  var body: some View {
+    HStack(spacing: compact ? 6 : 10) {
+      Button {
+        if playerState.volume > 0.01 {
+          previousNonZeroVolume = playerState.volume
+          playerState.setVolume(0)
+        } else {
+          playerState.setVolume(max(previousNonZeroVolume, 0.3))
+        }
+      } label: {
+        Image(systemName: speakerIcon)
+          .font(.system(size: compact ? 13 : 14, weight: .medium))
+          .foregroundStyle(.secondary)
+          .frame(width: 22, height: 22)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(playerState.volume <= 0.01 ? "Unmute" : "Mute")
+
+      GeometryReader { geo in
+        let width = max(geo.size.width, 1)
+        let fraction = CGFloat(min(max(playerState.volume, 0), 1))
+        let trackHeight: CGFloat = isDragging ? 7 : 4
+        ZStack(alignment: .leading) {
+          Capsule()
+            .fill(Color.primary.opacity(0.20))
+            .frame(height: trackHeight)
+
+          Capsule()
+            .fill(Color.primary.opacity(isDragging ? 1.0 : 0.85))
+            .frame(width: max(width * fraction, trackHeight), height: trackHeight)
+        }
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { value in
+              isDragging = true
+              let ratio = Float(min(max(value.location.x / width, 0), 1))
+              playerState.setVolume(ratio)
+            }
+            .onEnded { value in
+              let ratio = Float(min(max(value.location.x / width, 0), 1))
+              playerState.setVolume(ratio)
+              isDragging = false
+            }
+        )
+        .animation(.easeOut(duration: 0.12), value: isDragging)
+      }
+      .frame(width: compact ? 84 : nil, height: 24)
+      .accessibilityElement()
+      .accessibilityLabel("Volume")
+      .accessibilityValue("\(Int(playerState.volume * 100)) percent")
+
+      if !compact {
+        Image(systemName: "speaker.wave.3.fill")
+          .font(.system(size: 14, weight: .medium))
+          .foregroundStyle(.secondary)
+      }
+    }
+  }
+}

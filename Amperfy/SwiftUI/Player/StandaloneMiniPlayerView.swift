@@ -75,6 +75,8 @@ struct StandaloneMiniPlayerView: View {
         } label: {
           Image(systemName: playPauseIcon)
             .font(.system(size: 40))
+            .contentTransition(.identity)
+            .transaction { $0.animation = nil }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(playerState.isPlaying ? "Pause" : "Play")
@@ -93,22 +95,7 @@ struct StandaloneMiniPlayerView: View {
         .accessibilityLabel(playerState.playerMode == .music ? "Next" : "Skip Forward 30 Seconds")
       }
 
-      HStack(spacing: 10) {
-        Image(systemName: "speaker.fill")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        Slider(
-          value: Binding(
-            get: { playerState.volume },
-            set: { playerState.setVolume($0) }
-          ),
-          in: 0 ... 1
-        )
-        .accessibilityLabel("Volume")
-        Image(systemName: "speaker.wave.3.fill")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-      }
+      PlayerVolumeBar()
     }
     .padding(20)
     .environment(playerState)

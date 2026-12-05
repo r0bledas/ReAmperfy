@@ -108,6 +108,11 @@ struct NowPlayingView: View {
 
       transportControls
 
+      #if targetEnvironment(macCatalyst)
+        PlayerVolumeBar()
+          .padding(.horizontal, 8)
+      #endif
+
       bottomUtilityBar
     }
     .padding(.horizontal, 24)
@@ -328,6 +333,7 @@ struct NowPlayingView: View {
       }
       .buttonStyle(.glass)
       .buttonBorderShape(.circle)
+      .keyboardShortcut(.cancelAction)
       .accessibilityLabel("Close Player")
     }
   }

@@ -107,15 +107,27 @@ struct SearchView: View {
         }
       }
     }
-    .searchable(
-      text: Binding(
-        get: { viewModel?.query ?? "" },
-        set: { viewModel?.query = $0 }
-      ),
-      isPresented: $isSearchPresented,
-      placement: .navigationBarDrawer(displayMode: .always),
-      prompt: "Search..."
-    )
+    #if targetEnvironment(macCatalyst)
+      .searchable(
+        text: Binding(
+          get: { viewModel?.query ?? "" },
+          set: { viewModel?.query = $0 }
+        ),
+        isPresented: $isSearchPresented,
+        placement: .automatic,
+        prompt: "Search..."
+      )
+    #else
+      .searchable(
+        text: Binding(
+          get: { viewModel?.query ?? "" },
+          set: { viewModel?.query = $0 }
+        ),
+        isPresented: $isSearchPresented,
+        placement: .navigationBarDrawer(displayMode: .always),
+        prompt: "Search..."
+      )
+    #endif
     .submitLabel(.done)
     .searchScopes(
       Binding(

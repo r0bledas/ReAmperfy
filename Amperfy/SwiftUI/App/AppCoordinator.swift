@@ -223,12 +223,14 @@ final class SwiftUIMainHostController: UIHostingController<AnyView>, MainSceneHo
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    let tap = UITapGestureRecognizer(target: self, action: #selector(handleGlobalTap))
-    tap.cancelsTouchesInView = false
-    tap.delaysTouchesBegan = false
-    tap.delaysTouchesEnded = false
-    tap.delegate = self
-    view.addGestureRecognizer(tap)
+    #if !targetEnvironment(macCatalyst)
+      let tap = UITapGestureRecognizer(target: self, action: #selector(handleGlobalTap))
+      tap.cancelsTouchesInView = false
+      tap.delaysTouchesBegan = false
+      tap.delaysTouchesEnded = false
+      tap.delegate = self
+      view.addGestureRecognizer(tap)
+    #endif
   }
 
   @objc

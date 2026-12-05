@@ -50,12 +50,17 @@ class SettingsSceneDelegate: UIResponder, UIWindowSceneDelegate {
     appDelegate.applyTextSize()
     window?.backgroundColor = .clear
 
-    let themeState = AppThemeState.shared ?? AppThemeState()
-    let bridge = AppSettingsBridge(themeState: themeState)
+    let mainCoordinator = AppDelegate.mainSceneDelegate?.coordinator
+    let themeState = mainCoordinator?.themeState ?? AppThemeState.shared ?? AppThemeState()
+    let bridge = mainCoordinator?.settingsBridge ?? AppSettingsBridge(themeState: themeState)
+    let playerState = mainCoordinator?.playerState ?? PlayerState(player: AmperKit.shared.player)
+    let noticeCenter = mainCoordinator?.noticeCenter ?? NoticeCenter.shared
     self.settingsBridge = bridge
     let rootView = SettingsTabView()
       .environmentObject(bridge.settings)
       .environment(themeState)
+      .environment(playerState)
+      .environment(noticeCenter)
       .environment(\.managedObjectContext, appDelegate.storage.main.context)
     window?.rootViewController = UIHostingController(rootView: rootView)
     // This line is important to guarantee that the fullscreen option is not enabled after switching a tab
