@@ -14,47 +14,68 @@ import AVKit
 import SwiftUI
 import UIKit
 
-/// Lightweight wrapper that defers `AVRoutePickerView` instantiation until after
-/// the Now Playing zoom transition settles, preventing CoreAudio IPC stalls and audio chops.
+/// Zero-IPC AirPlay trigger button. Never allocates `AVRoutePickerView` (and therefore
+/// never triggers CoreAudio route-discovery IPC on the main thread) until the user taps it.
 struct AirPlayRoutePickerView: View {
   var tintColor: UIColor = .secondaryLabel
   @State
-  private var isPickerMounted = false
+  private var triggerToken = 0
+  @State
+  private var hasRequestedPicker = false
 
   var body: some View {
-    ZStack {
-      if isPickerMounted {
-        RawAirPlayRoutePickerView(tintColor: tintColor)
-      } else {
-        Image(systemName: "airplayaudio")
-          .font(.system(size: 20, weight: .medium))
-          .foregroundStyle(.secondary)
-      }
+    Button {
+      AppHaptics.tap()
+      hasRequestedPicker = true
+      triggerToken &+= 1
+    } label: {
+      Image(systemName: "airplayaudio")
+        .font(.system(size: 20, weight: .medium))
+        .foregroundStyle(Color(uiColor: tintColor))
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
     }
-    .task {
-      guard !isPickerMounted else { return }
-      try? await Task.sleep(for: .milliseconds(320))
-      guard !Task.isCancelled else { return }
-      isPickerMounted = true
+    .buttonStyle(.plain)
+    .accessibilityLabel("AirPlay & Audio Output")
+    .background {
+      if hasRequestedPicker {
+        OnDemandAVRoutePickerTrigger(triggerToken: triggerToken)
+          .frame(width: 1, height: 1)
+          .opacity(0.01)
+          .allowsHitTesting(false)
+      }
     }
   }
 }
 
-private struct RawAirPlayRoutePickerView: UIViewRepresentable {
-  var tintColor: UIColor = .secondaryLabel
-  @Environment(AppThemeState.self)
-  private var themeState
+private struct OnDemandAVRoutePickerTrigger: UIViewRepresentable {
+  let triggerToken: Int
+
+  final class Coordinator {
+    var lastTriggeredToken = 0
+  }
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator()
+  }
 
   func makeUIView(context: Context) -> AVRoutePickerView {
-    let picker = AVRoutePickerView()
-    picker.tintColor = tintColor
-    picker.activeTintColor = UIColor(themeState.accentColor)
+    let picker = AVRoutePickerView(frame: CGRect(x: 0, y: 0, width: 1, height: 1))
     picker.prioritizesVideoDevices = false
+    picker.isHidden = true
     return picker
   }
 
   func updateUIView(_ uiView: AVRoutePickerView, context: Context) {
-    uiView.tintColor = tintColor
-    uiView.activeTintColor = UIColor(themeState.accentColor)
+    guard context.coordinator.lastTriggeredToken != triggerToken else { return }
+    context.coordinator.lastTriggeredToken = triggerToken
+    DispatchQueue.main.async {
+      for subview in uiView.subviews {
+        if let button = subview as? UIButton {
+          button.sendActions(for: .touchUpInside)
+          break
+        }
+      }
+    }
   }
 }

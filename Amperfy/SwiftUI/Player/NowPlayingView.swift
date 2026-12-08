@@ -225,26 +225,43 @@ struct NowPlayingView: View {
     } else {
       let current = activePalette
       ZStack {
-        MeshGradient(
-          width: 3,
-          height: 3,
-          points: [
-            .init(0.0, 0.0), .init(0.5, 0.0), .init(1.0, 0.0),
-            .init(0.0, 0.5), .init(0.55, 0.45), .init(1.0, 0.5),
-            .init(0.0, 1.0), .init(0.5, 1.0), .init(1.0, 1.0),
-          ],
+        LinearGradient(
           colors: [
-            current.deep, current.primary, current.secondary,
-            current.primary, current.highlight, current.deep,
-            current.secondary, current.deep, Color.black.opacity(0.92),
-          ]
+            current.deep,
+            current.primary.opacity(0.85),
+            current.secondary.opacity(0.90),
+            Color.black.opacity(0.94),
+          ],
+          startPoint: .topLeading,
+          endPoint: .bottomTrailing
+        )
+
+        RadialGradient(
+          colors: [current.highlight.opacity(0.65), Color.clear],
+          center: UnitPoint(x: 0.25, y: 0.22),
+          startRadius: 10,
+          endRadius: 360
+        )
+
+        RadialGradient(
+          colors: [current.primary.opacity(0.55), Color.clear],
+          center: UnitPoint(x: 0.80, y: 0.48),
+          startRadius: 10,
+          endRadius: 340
+        )
+
+        RadialGradient(
+          colors: [current.secondary.opacity(0.45), Color.clear],
+          center: UnitPoint(x: 0.30, y: 0.82),
+          startRadius: 10,
+          endRadius: 320
         )
 
         LinearGradient(
           colors: [
-            Color.black.opacity(0.14),
-            Color.black.opacity(0.28),
-            Color.black.opacity(0.52),
+            Color.black.opacity(0.12),
+            Color.black.opacity(0.24),
+            Color.black.opacity(0.50),
           ],
           startPoint: .top,
           endPoint: .bottom
@@ -459,9 +476,9 @@ struct NowPlayingView: View {
       .frame(maxWidth: 340, maxHeight: 340)
       .scaleEffect(playerState.isPlaying ? 1.0 : 0.90)
       .shadow(
-        color: .black.opacity(playerState.isPlaying ? 0.38 : 0.20),
-        radius: playerState.isPlaying ? 26 : 14,
-        y: playerState.isPlaying ? 14 : 6
+        color: .black.opacity(playerState.isPlaying ? 0.32 : 0.18),
+        radius: playerState.isPlaying ? 14 : 8,
+        y: playerState.isPlaying ? 8 : 4
       )
       .animation(.spring(response: 0.42, dampingFraction: 0.78), value: playerState.isPlaying)
 

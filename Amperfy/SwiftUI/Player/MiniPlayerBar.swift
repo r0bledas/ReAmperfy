@@ -31,11 +31,6 @@ struct MiniPlayerBar: View {
     private var isInline: Bool { false }
   #endif
 
-  private var progress: Double {
-    guard playerState.duration > 0, !playerState.isLiveRadio else { return 0 }
-    return min(max(playerState.elapsedTime / playerState.duration, 0), 1)
-  }
-
   var body: some View {
     #if targetEnvironment(macCatalyst)
       macDesktopBody
@@ -179,13 +174,8 @@ struct MiniPlayerBar: View {
         .padding(.horizontal, 16)
         .frame(maxHeight: .infinity)
 
-        if playerState.currentlyPlaying != nil, !playerState.isLiveRadio {
-          GeometryReader { geo in
-            Rectangle()
-              .fill(themeState.accentColor.opacity(0.75))
-              .frame(width: geo.size.width * progress, height: 2)
-          }
-          .frame(height: 2)
+        if playerState.currentlyPlaying != nil, !playerState.isLiveRadio, !coordinator.isNowPlayingPresented {
+          MiniPlayerProgressStrip(accentColor: themeState.accentColor)
         }
       }
     }
@@ -261,13 +251,8 @@ struct MiniPlayerBar: View {
         coordinator.presentNowPlaying(.open)
       }
 
-      if !isInline, playerState.currentlyPlaying != nil, !playerState.isLiveRadio {
-        GeometryReader { geo in
-          Rectangle()
-            .fill(themeState.accentColor.opacity(0.7))
-            .frame(width: geo.size.width * progress, height: 2)
-        }
-        .frame(height: 2)
+      if !isInline, playerState.currentlyPlaying != nil, !playerState.isLiveRadio, !coordinator.isNowPlayingPresented {
+        MiniPlayerProgressStrip(accentColor: themeState.accentColor)
       }
     }
   }
@@ -277,5 +262,27 @@ struct MiniPlayerBar: View {
       return playerState.player.isStopInsteadOfPause ? "stop.fill" : "pause.fill"
     }
     return "play.fill"
+  }
+}
+
+/// Isolated progress strip so `MiniPlayerBar` (the zoom transition source) does not
+/// re-evaluate its entire body on every `elapsedTime` timer tick.
+private struct MiniPlayerProgressStrip: View {
+  let accentColor: Color
+  @Environment(PlayerState.self)
+  private var playerState
+
+  private var progress: Double {
+    guard playerState.duration > 0, !playerState.isLiveRadio else { return 0 }
+    return min(max(playerState.elapsedTime / playerState.duration, 0), 1)
+  }
+
+  var body: some View {
+    GeometryReader { geo in
+      Rectangle()
+        .fill(accentColor.opacity(0.75))
+        .frame(width: geo.size.width * progress, height: 2)
+    }
+    .frame(height: 2)
   }
 }

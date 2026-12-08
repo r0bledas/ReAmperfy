@@ -405,9 +405,17 @@ final class PlayerState: NSObject, MusicPlayable {
       pref = accounts.activeSetting.read.artworkDisplayPreference
     }
     let path = playable.imagePath(setting: pref) ?? playable.asSong?.album?.imagePath(setting: pref)
-    guard let path, ArtworkImageCache.shared.cachedPalette(for: path) == nil else { return }
+    guard let path else { return }
+    let needsPalette = ArtworkImageCache.shared.cachedPalette(for: path) == nil
+    let needsDetail = ArtworkImageCache.shared.cachedImage(for: path, tier: .detail) == nil
+    guard needsPalette || needsDetail else { return }
     Task { @MainActor in
-      _ = await ArtworkImageCache.shared.palette(for: path)
+      if needsDetail {
+        _ = await ArtworkImageCache.shared.loadImage(at: path, tier: .detail)
+      }
+      if needsPalette {
+        _ = await ArtworkImageCache.shared.palette(for: path)
+      }
     }
   }
 
