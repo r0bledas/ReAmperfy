@@ -109,15 +109,14 @@ struct ArtistsView: View {
         }
       }
     }
-    .onAppear {
+    .task {
       if fetchedController == nil {
+        await Task.yield()
         filter = initialFilter == .favorites ? .favorites : appDelegate.storage.settings.user.artistsFilterSetting
         sortType = appDelegate.storage.settings.user.artistsSortSetting
         onlyCached = themeState.isOfflineMode
         rebuildController()
       }
-    }
-    .task {
       if filter == .favorites {
         await syncFromRemote(force: false)
       }
@@ -147,6 +146,7 @@ struct ArtistsView: View {
       sortType: sortType,
       isGroupedInAlphabeticSections: sortType == .name
     )
+    frc.fetchResultsController.fetchRequest.fetchBatchSize = 60
     fetchedController = frc
     observer.attach(to: frc, fetchImmediately: false)
     applySearch()

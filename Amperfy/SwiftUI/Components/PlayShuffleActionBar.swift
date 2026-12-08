@@ -24,7 +24,10 @@ struct PlayShuffleActionBar: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      Button(action: onPlay) {
+      Button {
+        AppHaptics.tap()
+        onPlay()
+      } label: {
         Label("Play", systemImage: "play.fill")
           .font(.subheadline.weight(.semibold))
           .foregroundStyle(.white)
@@ -40,7 +43,10 @@ struct PlayShuffleActionBar: View {
       .disabled(!isPlayEnabled)
 
       if themeState.isPlayerShuffleButtonEnabled {
-        Button(action: onShuffle) {
+        Button {
+          AppHaptics.tap()
+          onShuffle()
+        } label: {
           Label("Shuffle", systemImage: "shuffle")
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(themeState.accentColor)

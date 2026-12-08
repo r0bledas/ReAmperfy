@@ -572,10 +572,58 @@ struct DirectoryRowView: View {
           .lineLimit(1)
       }
 
-      Spacer(minLength: 8)
+      Menu {
+        EntityMenuContent(container: directory)
+      } label: {
+        Image(systemName: "ellipsis")
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .frame(width: 28, height: 28)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
     }
     .contentShape(Rectangle())
     .entityContextMenu(for: directory)
     .entitySwipeActions(for: directory)
+  }
+}
+
+// MARK: - SkeletonBackboneRows
+
+/// Lightweight placeholder rows displayed for the first frame while a detail screen's
+/// local CoreData query runs asynchronously after the navigation push animation begins.
+struct SkeletonBackboneRows: View {
+  var count: Int = 5
+  var showArtwork: Bool = true
+
+  var body: some View {
+    ForEach(0 ..< count, id: \.self) { idx in
+      HStack(spacing: 12) {
+        if showArtwork {
+          RoundedRectangle(cornerRadius: 6, style: .continuous)
+            .fill(Color(.tertiarySystemFill))
+            .frame(width: 48, height: 48)
+        } else {
+          RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(Color(.tertiarySystemFill))
+            .frame(width: 22, height: 14)
+        }
+
+        VStack(alignment: .leading, spacing: 6) {
+          RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(Color(.tertiarySystemFill))
+            .frame(width: idx.isMultiple(of: 2) ? 180 : 140, height: 14)
+          RoundedRectangle(cornerRadius: 4, style: .continuous)
+            .fill(Color(.quaternarySystemFill))
+            .frame(width: idx.isMultiple(of: 2) ? 110 : 90, height: 11)
+        }
+
+        Spacer()
+      }
+      .padding(.vertical, 4)
+      .redacted(reason: .placeholder)
+      .listRowSeparator(.hidden)
+    }
   }
 }

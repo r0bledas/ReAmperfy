@@ -139,6 +139,7 @@ struct HomeView: View {
                 VStack(spacing: 8) {
                   ForEach(themeState.homeShortcuts, id: \.self) { category in
                     Button {
+                      AppHaptics.tap()
                       coordinator.navigate(to: .libraryCategory(category))
                     } label: {
                       HStack(spacing: 12) {

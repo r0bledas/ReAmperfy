@@ -13,8 +13,23 @@
 import AmperfyKit
 import CoreGraphics
 import Foundation
+import ImageIO
 import SwiftUI
 import UIKit
+
+// MARK: - ArtworkCacheTier
+
+enum ArtworkCacheTier: String, Sendable {
+  case thumbnail
+  case detail
+
+  var maxPixelSize: Int {
+    switch self {
+    case .thumbnail: 220
+    case .detail: 768
+    }
+  }
+}
 
 // MARK: - ArtworkPalette
 
@@ -40,48 +55,87 @@ final class ArtworkImageCache {
 
   private let cache: NSCache<NSString, UIImage> = {
     let cache = NSCache<NSString, UIImage>()
-    cache.countLimit = 400
+    cache.countLimit = 600
+    cache.totalCostLimit = 64 * 1024 * 1024
     return cache
   }()
 
   private var paletteCache: [String: ArtworkPalette] = [:]
   private var inFlight: Set<String> = []
 
-  func cachedImage(for path: String) -> UIImage? {
-    cache.object(forKey: path as NSString)
+  private func cacheKey(for path: String, tier: ArtworkCacheTier) -> NSString {
+    "\(tier.rawValue)|\(path)" as NSString
+  }
+
+  func cachedImage(for path: String, tier: ArtworkCacheTier = .thumbnail) -> UIImage? {
+    if let exact = cache.object(forKey: cacheKey(for: path, tier: tier)) {
+      return exact
+    }
+    // Fall back to detail image if already cached when thumbnail is requested (zero flash)
+    if tier == .thumbnail,
+       let detail = cache.object(forKey: cacheKey(for: path, tier: .detail)) {
+      return detail
+    }
+    // Or temporarily show cached thumbnail while detail decodes (zero flash)
+    if tier == .detail,
+       let thumb = cache.object(forKey: cacheKey(for: path, tier: .thumbnail)) {
+      return thumb
+    }
+    return nil
   }
 
   func cachedPalette(for path: String) -> ArtworkPalette? {
     paletteCache[path]
   }
 
-  func loadImage(at path: String) async -> UIImage? {
-    if let cached = cache.object(forKey: path as NSString) {
+  func loadImage(at path: String, tier: ArtworkCacheTier = .thumbnail) async -> UIImage? {
+    let key = cacheKey(for: path, tier: tier)
+    if let cached = cache.object(forKey: key) {
       return cached
     }
-    guard !inFlight.contains(path) else {
-      try? await Task.sleep(for: .milliseconds(80))
-      return cache.object(forKey: path as NSString)
+    let flightKey = key as String
+    guard !inFlight.contains(flightKey) else {
+      try? await Task.sleep(for: .milliseconds(50))
+      return cache.object(forKey: key)
     }
-    inFlight.insert(path)
-    defer { inFlight.remove(path) }
+    inFlight.insert(flightKey)
+    defer { inFlight.remove(flightKey) }
 
+    let maxPx = tier.maxPixelSize
     let prepared: UIImage? = await Task.detached(priority: .userInitiated) {
-      guard let image = UIImage(contentsOfFile: path) else { return nil }
-      return await image.byPreparingForDisplay() ?? image
+      Self.decodeDownsampledImage(at: path, maxPixelSize: maxPx)
     }.value
 
     if let prepared {
-      cache.setObject(prepared, forKey: path as NSString)
+      let cost = Int(prepared.size.width * prepared.size.height * prepared.scale * prepared.scale * 4)
+      cache.setObject(prepared, forKey: key, cost: cost)
     }
     return prepared
+  }
+
+  private nonisolated static func decodeDownsampledImage(at path: String, maxPixelSize: Int) -> UIImage? {
+    let url = URL(fileURLWithPath: path)
+    let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions as CFDictionary) else {
+      return UIImage(contentsOfFile: path)
+    }
+    let downsampleOptions: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceShouldCacheImmediately: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+    ]
+    if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, downsampleOptions as CFDictionary) {
+      return UIImage(cgImage: cgImage)
+    }
+    return UIImage(contentsOfFile: path)
   }
 
   func palette(for path: String) async -> ArtworkPalette? {
     if let cached = paletteCache[path] {
       return cached
     }
-    guard let image = await loadImage(at: path) else { return nil }
+    guard let image = await loadImage(at: path, tier: .thumbnail) else { return nil }
     let extracted = await Task.detached(priority: .userInitiated) {
       Self.extractVibrantPalette(from: image)
     }.value
@@ -93,7 +147,8 @@ final class ArtworkImageCache {
   }
 
   func invalidate(path: String) {
-    cache.removeObject(forKey: path as NSString)
+    cache.removeObject(forKey: cacheKey(for: path, tier: .thumbnail))
+    cache.removeObject(forKey: cacheKey(for: path, tier: .detail))
     paletteCache.removeValue(forKey: path)
   }
 

@@ -208,16 +208,15 @@ struct AlbumsView: View {
         }
       }
     }
-    .onAppear {
+    .task {
       if fetchedController == nil {
+        await Task.yield()
         sortType = defaultSort
         displayStyle = appDelegate.storage.settings.user.albumsStyleSetting
         gridColumnsCount = max(2, min(4, appDelegate.storage.settings.user.albumsGridSizeSetting))
         onlyCached = themeState.isOfflineMode
         rebuildController()
       }
-    }
-    .task {
       await syncFromRemote(force: false)
     }
     .onChange(of: searchText) { _, _ in applySearch() }
@@ -247,6 +246,7 @@ struct AlbumsView: View {
       sortType: sortType,
       isGroupedInAlphabeticSections: sortType == .name
     )
+    frc.fetchResultsController.fetchRequest.fetchBatchSize = 60
     fetchedController = frc
     observer.attach(to: frc, fetchImmediately: false)
     applySearch()

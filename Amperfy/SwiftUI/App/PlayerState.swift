@@ -374,21 +374,25 @@ final class PlayerState: NSObject, MusicPlayable {
   func didStartPlayingFromBeginning() {
     syncAll()
     syncQueues()
-    if let song = currentlyPlaying?.asSong {
-      PlayHistoryStore.shared.record(song: song)
-    }
-    prewarmCurrentArtworkPalette()
-    ensureNonstopQueueIfNeeded()
+    schedulePostStartWork()
   }
 
   func didStartPlaying() {
     syncAll()
     syncQueues()
-    if let song = currentlyPlaying?.asSong {
-      PlayHistoryStore.shared.record(song: song)
+    schedulePostStartWork()
+  }
+
+  private func schedulePostStartWork() {
+    let song = currentlyPlaying?.asSong
+    Task { @MainActor in
+      await Task.yield()
+      if let song {
+        PlayHistoryStore.shared.record(song: song)
+      }
+      prewarmCurrentArtworkPalette()
+      ensureNonstopQueueIfNeeded()
     }
-    prewarmCurrentArtworkPalette()
-    ensureNonstopQueueIfNeeded()
   }
 
   private func prewarmCurrentArtworkPalette() {

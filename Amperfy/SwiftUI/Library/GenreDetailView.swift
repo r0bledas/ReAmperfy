@@ -46,6 +46,8 @@ struct GenreDetailView: View {
   private var songsFRC: GenreSongsFetchedResultsController?
   @State
   private var searchText = ""
+  @State
+  private var hasLoadedLocal = false
 
   private var albums: [Album] { albumsObserver.objects.map { Album(managedObject: $0) } }
   private var artists: [Artist] { artistsObserver.objects.map { Artist(managedObject: $0) } }
@@ -86,7 +88,9 @@ struct GenreDetailView: View {
 
       switch segment {
       case .albums:
-        if albums.isEmpty {
+        if !hasLoadedLocal && albums.isEmpty {
+          SkeletonBackboneRows(count: 6, showArtwork: true)
+        } else if albums.isEmpty {
           ContentUnavailableView("No Albums", systemImage: "square.stack")
             .listRowSeparator(.hidden)
         } else {
@@ -98,7 +102,9 @@ struct GenreDetailView: View {
           }
         }
       case .artists:
-        if artists.isEmpty {
+        if !hasLoadedLocal && artists.isEmpty {
+          SkeletonBackboneRows(count: 6, showArtwork: true)
+        } else if artists.isEmpty {
           ContentUnavailableView("No Artists", systemImage: "music.mic")
             .listRowSeparator(.hidden)
         } else {
@@ -110,7 +116,9 @@ struct GenreDetailView: View {
           }
         }
       case .songs:
-        if songs.isEmpty {
+        if !hasLoadedLocal && songs.isEmpty {
+          SkeletonBackboneRows(count: 6, showArtwork: true)
+        } else if songs.isEmpty {
           ContentUnavailableView("No Songs", systemImage: "music.note")
             .listRowSeparator(.hidden)
         } else {
@@ -119,7 +127,13 @@ struct GenreDetailView: View {
               song: song,
               showTrackNumber: false,
               showArtwork: true,
-              customPlayContext: playContext(for: song)
+              onTap: {
+                EntityActionCoordinator.play(
+                  container: song,
+                  customContext: playContext(for: song),
+                  playerState: playerState
+                )
+              }
             )
           }
         }
@@ -141,33 +155,36 @@ struct GenreDetailView: View {
         }
       }
     }
-    .onAppear {
+    .task {
       if albumsFRC == nil {
+        await Task.yield()
         let alFRC = GenreAlbumsFetchedResultsController(
           for: genre,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: false
         )
+        alFRC.fetchResultsController.fetchRequest.fetchBatchSize = 40
         let arFRC = GenreArtistsFetchedResultsController(
           for: genre,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: false
         )
+        arFRC.fetchResultsController.fetchRequest.fetchBatchSize = 40
         let soFRC = GenreSongsFetchedResultsController(
           for: genre,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: false
         )
+        soFRC.fetchResultsController.fetchRequest.fetchBatchSize = 60
         albumsFRC = alFRC
         artistsFRC = arFRC
         songsFRC = soFRC
-        albumsObserver.attach(to: alFRC, fetchImmediately: true)
-        artistsObserver.attach(to: arFRC, fetchImmediately: true)
-        songsObserver.attach(to: soFRC, fetchImmediately: true)
+        albumsObserver.attach(to: alFRC, fetchImmediately: false)
+        artistsObserver.attach(to: arFRC, fetchImmediately: false)
+        songsObserver.attach(to: soFRC, fetchImmediately: false)
         applySearch()
+        hasLoadedLocal = true
       }
-    }
-    .task {
       await fetchGenre(force: false)
     }
     .onChange(of: searchText) { _, _ in applySearch() }

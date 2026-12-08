@@ -24,6 +24,7 @@ struct AccountToolbarButton: View {
 
   var body: some View {
     Button {
+      AppHaptics.tap()
       coordinator.isAccountSheetPresented = true
     } label: {
       if themeState.isOfflineMode {
@@ -55,6 +56,7 @@ struct SyncLibraryToolbarButton: View {
 
   var body: some View {
     Button {
+      AppHaptics.tap()
       resyncManager.startResync(for: AmperKit.shared.storage.settings.accounts.active)
     } label: {
       Image(systemName: "arrow.triangle.2.circlepath")

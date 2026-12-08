@@ -36,6 +36,8 @@ struct PlaylistDetailView: View {
   private var isShowingRenameAlert = false
   @State
   private var renameText = ""
+  @State
+  private var hasLoadedLocal = false
 
   private var items: [PlaylistItem] {
     observer.objects.map {
@@ -57,7 +59,11 @@ struct PlaylistDetailView: View {
           .listRowBackground(Color.clear)
       }
 
-      if items.isEmpty {
+      if !hasLoadedLocal && items.isEmpty {
+        Section {
+          SkeletonBackboneRows(count: 6, showArtwork: true)
+        }
+      } else if items.isEmpty {
         ContentUnavailableView {
           Label("Empty Playlist", systemImage: "music.note.list")
         } description: {
@@ -185,20 +191,21 @@ struct PlaylistDetailView: View {
         observer.syncFromController()
       }
     }
-    .onAppear {
+    .task {
       if fetchedController == nil {
+        await Task.yield()
         let frc = PlaylistItemsFetchedResultsController(
           forPlaylist: playlist,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: false
         )
+        frc.fetchResultsController.fetchRequest.fetchBatchSize = 60
         fetchedController = frc
-        observer.attach(to: frc, fetchImmediately: true)
+        observer.attach(to: frc, fetchImmediately: false)
         frc.search(onlyCachedSongs: themeState.isOfflineMode)
         observer.syncFromController()
+        hasLoadedLocal = true
       }
-    }
-    .task {
       await fetchPlaylist(force: false)
     }
     .onChange(of: themeState.isOfflineMode) { _, newValue in

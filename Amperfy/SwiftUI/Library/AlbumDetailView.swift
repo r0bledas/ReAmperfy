@@ -36,6 +36,8 @@ struct AlbumDetailView: View {
   private var onlyCached = false
   @State
   private var didScrollToInitialSong = false
+  @State
+  private var hasLoadedLocal = false
 
   private var songs: [Song] {
     observer.objects.map { Song(managedObject: $0) }
@@ -56,7 +58,14 @@ struct AlbumDetailView: View {
             .listRowBackground(Color.clear)
         }
 
-        if songs.isEmpty {
+        if !hasLoadedLocal && songs.isEmpty {
+          Section {
+            SkeletonBackboneRows(
+              count: min(max(album.songCount, 4), 8),
+              showArtwork: themeState.isAlwaysShowSongArtwork
+            )
+          }
+        } else if songs.isEmpty {
           ContentUnavailableView {
             Label("No Songs", systemImage: "music.note")
           } description: {
@@ -127,20 +136,21 @@ struct AlbumDetailView: View {
         }
       }
     }
-    .onAppear {
+    .task {
       if fetchedController == nil {
+        await Task.yield()
         onlyCached = themeState.isOfflineMode
         let frc = AlbumSongsFetchedResultsController(
           forAlbum: album,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: true
         )
+        frc.fetchResultsController.fetchRequest.fetchBatchSize = 60
         fetchedController = frc
-        observer.attach(to: frc, fetchImmediately: true)
+        observer.attach(to: frc, fetchImmediately: false)
         applySearch()
+        hasLoadedLocal = true
       }
-    }
-    .task {
       await fetchAlbum(force: false)
     }
     .onChange(of: searchText) { _, _ in applySearch() }
@@ -231,12 +241,17 @@ struct AlbumDetailView: View {
 
   @ViewBuilder
   private func songRow(for song: Song) -> some View {
-    let context = playContext(for: song)
     SongRowView(
       song: song,
       showTrackNumber: true,
       showArtwork: false,
-      customPlayContext: context
+      onTap: {
+        EntityActionCoordinator.play(
+          container: song,
+          customContext: playContext(for: song),
+          playerState: playerState
+        )
+      }
     )
   }
 

@@ -224,12 +224,13 @@ struct SongsView: View {
   private func playAll(shuffled: Bool) {
     let all = songMOs
     guard !all.isEmpty else { return }
+    AppHaptics.tap()
     let contextName = category == .favorites ? "Favorite Songs" : "Songs"
     let maxTotal = min(all.count, playerState.player.maxSongsToAddOnce)
-    let initialBatchSize = 30
+    let initialBatchSize = 4
 
     if shuffled {
-      // Sample uniformly across the ENTIRE song list in memory (<1ms), then start immediately with 30 songs
+      // Sample uniformly across the ENTIRE song list in memory (<1ms), then start immediately with 4 songs
       var indices = Array(all.indices)
       indices.shuffle()
       let chosen = indices.prefix(maxTotal)
@@ -240,7 +241,7 @@ struct SongsView: View {
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
       if !remaining.isEmpty {
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(220))
+          try? await Task.sleep(for: .milliseconds(250))
           guard playerState.currentlyPlaying?.asSong == seedSong else { return }
           playerState.player.appendContextQueue(playables: remaining)
           playerState.syncQueues()
@@ -255,7 +256,7 @@ struct SongsView: View {
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
       if !remaining.isEmpty {
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(220))
+          try? await Task.sleep(for: .milliseconds(250))
           guard playerState.currentlyPlaying?.asSong == seedSong else { return }
           playerState.player.appendContextQueue(playables: remaining)
           playerState.syncQueues()
@@ -267,12 +268,13 @@ struct SongsView: View {
   private func playSong(songMO: SongMO) {
     let list = songMOs
     let tappedSong = Song(managedObject: songMO)
+    AppHaptics.tap()
     guard let index = list.firstIndex(where: { $0.objectID == songMO.objectID }) else {
       EntityActionCoordinator.play(container: tappedSong, playerState: playerState)
       return
     }
     let contextName = category == .favorites ? "Favorite Songs" : "Songs"
-    let initialAfter = 25
+    let initialAfter = 3
     let endInitial = min(index + 1 + initialAfter, list.count)
     let firstBatch = list[index ..< endInitial].map { Song(managedObject: $0) }
 
@@ -282,7 +284,7 @@ struct SongsView: View {
     if endInitial < maxAfter {
       let remaining = list[endInitial ..< maxAfter].map { Song(managedObject: $0) }
       Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(220))
+        try? await Task.sleep(for: .milliseconds(250))
         guard playerState.currentlyPlaying?.asSong == tappedSong else { return }
         playerState.player.appendContextQueue(playables: remaining)
         playerState.syncQueues()

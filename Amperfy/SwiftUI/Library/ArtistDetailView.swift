@@ -36,6 +36,8 @@ struct ArtistDetailView: View {
   private var searchText = ""
   @State
   private var onlyCached = false
+  @State
+  private var hasLoadedLocal = false
 
   private var albums: [Album] {
     albumsObserver.objects.map { Album(managedObject: $0) }
@@ -73,14 +75,24 @@ struct ArtistDetailView: View {
         }
       }
 
-      if !songs.isEmpty {
+      if !hasLoadedLocal && albums.isEmpty && songs.isEmpty {
+        Section {
+          SkeletonBackboneRows(count: 6, showArtwork: true)
+        }
+      } else if !songs.isEmpty {
         Section("Songs") {
           ForEach(songs, id: \.managedObject.objectID) { song in
             SongRowView(
               song: song,
               showTrackNumber: false,
               showArtwork: true,
-              customPlayContext: playContext(for: song)
+              onTap: {
+                EntityActionCoordinator.play(
+                  container: song,
+                  customContext: playContext(for: song),
+                  playerState: playerState
+                )
+              }
             )
           }
         }
@@ -128,28 +140,30 @@ struct ArtistDetailView: View {
         }
       }
     }
-    .onAppear {
+    .task {
       if albumsFRC == nil {
+        await Task.yield()
         onlyCached = themeState.isOfflineMode
         let aFRC = ArtistAlbumsItemsFetchedResultsController(
           for: artist,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: false
         )
+        aFRC.fetchResultsController.fetchRequest.fetchBatchSize = 40
         let sFRC = ArtistSongsItemsFetchedResultsController(
           for: artist,
           displayFilter: appDelegate.storage.settings.user.artistsFilterSetting,
           coreDataCompanion: appDelegate.storage.main,
           isGroupedInAlphabeticSections: false
         )
+        sFRC.fetchResultsController.fetchRequest.fetchBatchSize = 60
         albumsFRC = aFRC
         songsFRC = sFRC
-        albumsObserver.attach(to: aFRC, fetchImmediately: true)
-        songsObserver.attach(to: sFRC, fetchImmediately: true)
+        albumsObserver.attach(to: aFRC, fetchImmediately: false)
+        songsObserver.attach(to: sFRC, fetchImmediately: false)
         applySearch()
+        hasLoadedLocal = true
       }
-    }
-    .task {
       await fetchArtist(force: false)
     }
     .onChange(of: searchText) { _, _ in applySearch() }

@@ -207,9 +207,8 @@ final class AppCoordinator {
 
 /// Root UIHostingController bridging `SceneDelegate` / `AppDelegate` commands to `AppCoordinator`.
 @MainActor
-final class SwiftUIMainHostController: UIHostingController<AnyView>, MainSceneHostingViewController, UIGestureRecognizerDelegate {
+final class SwiftUIMainHostController: UIHostingController<AnyView>, MainSceneHostingViewController {
   let coordinator: AppCoordinator
-  private var lastGlobalHapticDate: Date = .distantPast
 
   init(coordinator: AppCoordinator) {
     self.coordinator = coordinator
@@ -219,37 +218,6 @@ final class SwiftUIMainHostController: UIHostingController<AnyView>, MainSceneHo
   @available(*, unavailable)
   required init?(coder aDecoder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
-  }
-
-  override func viewDidLoad() {
-    super.viewDidLoad()
-    #if !targetEnvironment(macCatalyst)
-      let tap = UITapGestureRecognizer(target: self, action: #selector(handleGlobalTap))
-      tap.cancelsTouchesInView = false
-      tap.delaysTouchesBegan = false
-      tap.delaysTouchesEnded = false
-      tap.delegate = self
-      view.addGestureRecognizer(tap)
-    #endif
-  }
-
-  @objc
-  private func handleGlobalTap() {
-    guard let theme = AppThemeState.shared,
-          theme.isHapticsEnabled,
-          theme.isGlobalButtonHapticsEnabled
-    else { return }
-    let now = Date()
-    guard now.timeIntervalSince(lastGlobalHapticDate) > 0.06 else { return }
-    lastGlobalHapticDate = now
-    Haptics.light.vibrate(isHapticsEnabled: true)
-  }
-
-  nonisolated func gestureRecognizer(
-    _ gestureRecognizer: UIGestureRecognizer,
-    shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
-  ) -> Bool {
-    true
   }
 
   func navigateInLibrary(route: AppCoordinator.AppRoute) {

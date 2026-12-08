@@ -148,14 +148,13 @@ struct PlaylistsView: View {
         Text("Are you sure you want to delete \"\(target.name)\" from your server?")
       }
     }
-    .onAppear {
+    .task {
       if fetchedController == nil {
+        await Task.yield()
         sortType = appDelegate.storage.settings.user.playlistsSortSetting
         filterCategory = themeState.isOfflineMode ? .cached : .all
         rebuildController()
       }
-    }
-    .task {
       await syncFromRemote(force: false)
     }
     .onChange(of: searchText) { _, _ in applySearch() }
@@ -177,6 +176,7 @@ struct PlaylistsView: View {
       sortType: sortType,
       isGroupedInAlphabeticSections: false
     )
+    frc.fetchResultsController.fetchRequest.fetchBatchSize = 60
     fetchedController = frc
     observer.attach(to: frc, fetchImmediately: false)
     applySearch()

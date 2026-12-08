@@ -66,6 +66,10 @@ struct EntityArtworkView: View {
       .modifier(ArtworkClipModifier(cornerRadius: cornerRadius, isCircular: isCircular))
   }
 
+  private var preferredTier: ArtworkCacheTier {
+    cornerRadius >= 12 ? .detail : .thumbnail
+  }
+
   @ViewBuilder
   private var artworkContent: some View {
     switch source {
@@ -78,7 +82,8 @@ struct EntityArtworkView: View {
         SingleEntityArtworkView(
           entity: single,
           fallbackType: collection.defaultArtworkType,
-          triggerDownload: true
+          triggerDownload: true,
+          tier: preferredTier
         )
       } else {
         ArtworkPlaceholderView(artworkType: collection.defaultArtworkType)
@@ -88,7 +93,8 @@ struct EntityArtworkView: View {
       SingleEntityArtworkView(
         entity: entity,
         fallbackType: entity.getDefaultArtworkType(),
-        triggerDownload: true
+        triggerDownload: true,
+        tier: preferredTier
       )
 
     case let .placeholder(type):
@@ -167,6 +173,7 @@ private struct SingleEntityArtworkView: View {
   let entity: AbstractLibraryEntity
   let fallbackType: ArtworkType
   let triggerDownload: Bool
+  var tier: ArtworkCacheTier = .thumbnail
 
   @Environment(AppThemeState.self)
   private var themeState
@@ -208,7 +215,7 @@ private struct SingleEntityArtworkView: View {
   }
 
   private var immediateOrLoadedImage: UIImage? {
-    if let path = imagePath, let cached = ArtworkImageCache.shared.cachedImage(for: path) {
+    if let path = imagePath, let cached = ArtworkImageCache.shared.cachedImage(for: path, tier: tier) {
       return cached
     }
     return loadedImage
@@ -248,11 +255,16 @@ private struct SingleEntityArtworkView: View {
   @MainActor
   private func loadOrRequestArtwork() async {
     if let path = imagePath {
-      if let cached = ArtworkImageCache.shared.cachedImage(for: path) {
+      if let cached = ArtworkImageCache.shared.cachedImage(for: path, tier: tier) {
         loadedImage = cached
+        // If we got a thumbnail fallback for a detail tier, still upgrade to detail resolution
+        if tier == .detail, let upgraded = await ArtworkImageCache.shared.loadImage(at: path, tier: .detail) {
+          guard !Task.isCancelled else { return }
+          loadedImage = upgraded
+        }
         return
       }
-      if let img = await ArtworkImageCache.shared.loadImage(at: path) {
+      if let img = await ArtworkImageCache.shared.loadImage(at: path, tier: tier) {
         guard !Task.isCancelled else { return }
         loadedImage = img
         return

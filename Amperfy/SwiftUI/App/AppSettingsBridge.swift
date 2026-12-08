@@ -17,6 +17,28 @@ import Observation
 import SwiftUI
 import UIKit
 
+// MARK: - AppHaptics
+
+/// Action-bound haptic helper so haptics only fire when a button or song playback actually executes
+/// (never on cancelled touches, swipes, or scrolls).
+@MainActor
+enum AppHaptics {
+  private static var lastHapticDate: Date = .distantPast
+
+  static func tap() {
+    #if !targetEnvironment(macCatalyst)
+      guard let theme = AppThemeState.shared,
+            theme.isHapticsEnabled,
+            theme.isGlobalButtonHapticsEnabled
+      else { return }
+      let now = Date()
+      guard now.timeIntervalSince(lastHapticDate) > 0.05 else { return }
+      lastHapticDate = now
+      Haptics.light.vibrate(isHapticsEnabled: true)
+    #endif
+  }
+}
+
 // MARK: - AppThemeState
 
 /// Observable mirror of frequently read display/behavior settings for SwiftUI views.

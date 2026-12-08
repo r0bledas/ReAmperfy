@@ -45,18 +45,26 @@ enum EntityActionCoordinator {
         let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
         switch mode {
         case .wholeLibrary:
-          let continuation = randomLibrarySongs(excluding: song, count: 30)
-          var all: [AbstractPlayable] = [song]
-          all.append(contentsOf: continuation)
-          playerState.play(context: PlayContext(name: "Library Shuffle", playables: all))
+          let initial = randomLibrarySongs(excluding: song, count: 3)
+          var firstBatch: [AbstractPlayable] = [song]
+          firstBatch.append(contentsOf: initial)
+          playerState.play(context: PlayContext(name: "Library Shuffle", playables: firstBatch))
+          Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard playerState.currentlyPlaying?.asSong == song else { return }
+            let more = randomLibrarySongs(excluding: song, count: 35)
+            guard !more.isEmpty else { return }
+            playerState.player.appendContextQueue(playables: more)
+            playerState.syncQueues()
+          }
         case .relatedSongs:
           playerState.play(context: PlayContext(containable: container, playables: playables))
           Task { @MainActor in
             await appendNonstopContinuation(for: song, mode: .relatedSongs, playerState: playerState)
           }
         }
-      } else if playables.count > 40 {
-        let initialBatchSize = 35
+      } else if playables.count > 6 {
+        let initialBatchSize = 4
         let firstBatch = Array(playables.prefix(initialBatchSize))
         let remaining = Array(
           playables.dropFirst(initialBatchSize)
@@ -66,7 +74,7 @@ enum EntityActionCoordinator {
         playerState.play(context: PlayContext(name: container.name, playables: firstBatch))
         if !remaining.isEmpty {
           Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(220))
+            try? await Task.sleep(for: .milliseconds(250))
             guard playerState.currentlyPlaying == seed else { return }
             playerState.player.appendContextQueue(playables: remaining)
             playerState.syncQueues()
@@ -136,9 +144,9 @@ enum EntityActionCoordinator {
     let contextName = container.name
     guard !sourcePlayables.isEmpty else { return }
 
-    let initialBatchSize = 35
+    let initialBatchSize = 4
     if sourcePlayables.count > initialBatchSize {
-      // Fast in-memory shuffle + instant playback of first 35 items, deferring the rest
+      // Fast in-memory shuffle + instant playback of first 4 items, deferring the rest
       // so CoreData doesn't block the main thread inserting & duplicating hundreds of queue rows.
       let shuffled = sourcePlayables.shuffled()
       let firstBatch = Array(shuffled.prefix(initialBatchSize))
@@ -150,7 +158,7 @@ enum EntityActionCoordinator {
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
       if !remaining.isEmpty {
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(220))
+          try? await Task.sleep(for: .milliseconds(250))
           guard playerState.currentlyPlaying == seed else { return }
           playerState.player.appendContextQueue(playables: remaining)
           playerState.syncQueues()
