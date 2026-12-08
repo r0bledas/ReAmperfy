@@ -45,6 +45,10 @@ final class PlayerState: NSObject, MusicPlayable {
 
   private(set) var artworkRevision = 0
   private var isAppendingNonstop = false
+  private var queueSyncTask: Task<Void, Never>?
+  private var postStartTask: Task<Void, Never>?
+  private var pendingIsFromBeginning = false
+  private var deferredQueueFiller: (() -> [AbstractPlayable])?
   var isLyricsActive = false {
     didSet {
       if isLyricsActive {
@@ -83,9 +87,28 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func syncQueues() {
+    queueSyncTask?.cancel()
+    queueSyncTask = nil
     prevQueue = player.getAllPrevQueueItems()
     userQueue = player.getAllUserQueueItems()
     nextQueue = player.getAllNextQueueItems()
+  }
+
+  /// Coalesces multiple playlist/track-start notifications within the same frame into a single queue read.
+  func scheduleQueueSync() {
+    guard queueSyncTask == nil else { return }
+    queueSyncTask = Task { @MainActor in
+      await Task.yield()
+      guard !Task.isCancelled else { return }
+      self.queueSyncTask = nil
+      self.prevQueue = self.player.getAllPrevQueueItems()
+      self.userQueue = self.player.getAllUserQueueItems()
+      self.nextQueue = self.player.getAllNextQueueItems()
+    }
+  }
+
+  func setDeferredQueueFiller(_ filler: (() -> [AbstractPlayable])?) {
+    deferredQueueFiller = filler
   }
 
   func refreshCurrentMetadata() {
@@ -327,12 +350,14 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func clearContextQueue() {
+    deferredQueueFiller = nil
     player.clearContextQueue()
     syncAll()
     syncQueues()
   }
 
   func clearQueues() {
+    deferredQueueFiller = nil
     player.clearQueues()
     syncAll()
     syncQueues()
@@ -383,39 +408,49 @@ final class PlayerState: NSObject, MusicPlayable {
 
   func didStartPlayingFromBeginning() {
     syncAll()
-    syncQueues()
-    ListeningIntelligenceStore.shared.handleTrackStarted(
-      playable: currentlyPlaying,
-      elapsedTime: elapsedTime,
-      duration: duration,
-      isShuffle: isShuffle,
-      isFromBeginning: true
-    )
-    schedulePostStartWork()
+    scheduleQueueSync()
+    schedulePostStartWork(isFromBeginning: true)
   }
 
   func didStartPlaying() {
     syncAll()
-    syncQueues()
-    ListeningIntelligenceStore.shared.handleTrackStarted(
-      playable: currentlyPlaying,
-      elapsedTime: elapsedTime,
-      duration: duration,
-      isShuffle: isShuffle,
-      isFromBeginning: false
-    )
-    schedulePostStartWork()
+    scheduleQueueSync()
+    schedulePostStartWork(isFromBeginning: false)
   }
 
-  private func schedulePostStartWork() {
-    let song = currentlyPlaying?.asSong
-    Task { @MainActor in
-      await Task.yield()
-      if let song {
+  private func schedulePostStartWork(isFromBeginning: Bool) {
+    pendingIsFromBeginning = pendingIsFromBeginning || isFromBeginning
+    postStartTask?.cancel()
+    postStartTask = Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(160))
+      guard !Task.isCancelled else { return }
+      let fromBeginning = self.pendingIsFromBeginning
+      self.pendingIsFromBeginning = false
+      let playable = self.currentlyPlaying
+      ListeningIntelligenceStore.shared.handleTrackStarted(
+        playable: playable,
+        elapsedTime: self.elapsedTime,
+        duration: self.duration,
+        isShuffle: self.isShuffle,
+        isFromBeginning: fromBeginning
+      )
+      if let song = playable?.asSong {
         PlayHistoryStore.shared.record(song: song)
       }
-      prewarmCurrentArtworkPalette()
-      ensureNonstopQueueIfNeeded()
+      self.prewarmCurrentArtworkPalette()
+      self.topUpDeferredQueueIfNeeded()
+      self.ensureNonstopQueueIfNeeded()
+    }
+  }
+
+  private func topUpDeferredQueueIfNeeded() {
+    guard nextQueue.count <= 6, let filler = deferredQueueFiller else { return }
+    let batch = filler()
+    if batch.isEmpty {
+      deferredQueueFiller = nil
+    } else {
+      player.appendContextQueue(playables: batch)
+      scheduleQueueSync()
     }
   }
 
@@ -496,7 +531,7 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func didPlaylistChange() {
-    syncQueues()
+    scheduleQueueSync()
     contextName = player.contextName
     playerMode = player.playerMode
   }

@@ -58,6 +58,7 @@ struct MainShellView: View {
       try? await Task.sleep(for: .milliseconds(60))
       guard !Task.isCancelled else { return }
       SongsLibraryPreloader.shared.prewarmIfNeeded(account: account)
+      ListeningIntelligenceStore.shared.prewarm()
     }
     #if !targetEnvironment(macCatalyst)
       .tabBarMinimizeBehavior(themeState.isToolbarPlayerAutoCollapse ? .onScrollDown : .never)

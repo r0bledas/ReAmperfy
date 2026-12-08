@@ -70,6 +70,35 @@ final class SongsLibraryPreloader {
     else { return nil }
     return (controller, observer)
   }
+
+  /// Fast O(count) random sampling from the already-batched FRC without hydrating the entire SongMO table.
+  func sampleRandomSongs(
+    account: Account,
+    excluding excludedSong: Song?,
+    count: Int
+  ) -> [Song] {
+    prewarmIfNeeded(account: account)
+    let allMOs = observer.objects
+    guard !allMOs.isEmpty else { return [] }
+    let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
+    let target = max(count, 1)
+    let total = allMOs.count
+
+    var picked: [Song] = []
+    picked.reserveCapacity(target)
+    var visitedOffsets = Set<Int>()
+    let maxAttempts = min(total, target * 5)
+
+    for _ in 0..<maxAttempts where picked.count < target {
+      let offset = Int.random(in: 0..<total)
+      guard visitedOffsets.insert(offset).inserted else { continue }
+      let song = Song(managedObject: allMOs[offset])
+      if song != excludedSong, song.isAvailableToUser(), (!isOffline || song.isCached) {
+        picked.append(song)
+      }
+    }
+    return picked
+  }
 }
 
 struct SongsView: View {
@@ -156,18 +185,18 @@ struct SongsView: View {
             .listRowSeparator(.hidden)
           }
 
-          ForEach(visible, id: \.objectID) { songMO in
+          ForEach(Array(visible.enumerated()), id: \.element.objectID) { idx, songMO in
             let song = Song(managedObject: songMO)
             SongRowView(
               song: song,
               showTrackNumber: false,
               showArtwork: true,
               onTap: {
-                playSong(songMO: songMO)
+                playSong(at: idx, songMO: songMO)
               }
             )
             .onAppear {
-              if visibleLimit < songMOs.count, songMO.objectID == visible.last?.objectID {
+              if visibleLimit < songMOs.count, idx == visible.count - 1 {
                 visibleLimit = min(visibleLimit + 180, songMOs.count)
               }
             }
@@ -261,68 +290,112 @@ struct SongsView: View {
     guard !all.isEmpty else { return }
     AppHaptics.tap()
     let contextName = category == .favorites ? "Favorite Songs" : "Songs"
-    let maxTotal = min(all.count, playerState.player.maxSongsToAddOnce)
     let initialBatchSize = 4
+    let windowSize = 32
 
     if shuffled {
-      // Sample uniformly across the ENTIRE song list in memory (<1ms), then start immediately with 4 songs
       var indices = Array(all.indices)
       indices.shuffle()
-      let chosen = indices.prefix(maxTotal)
-      let firstBatch = chosen.prefix(initialBatchSize).map { Song(managedObject: all[$0]) }
-      let remaining = chosen.dropFirst(initialBatchSize).map { Song(managedObject: all[$0]) }
+      let firstBatch = indices.prefix(initialBatchSize).map { Song(managedObject: all[$0]) }
       guard let seedSong = firstBatch.first else { return }
+      let remainingIndices = Array(indices.dropFirst(initialBatchSize))
 
+      playerState.setDeferredQueueFiller(nil)
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
-      if !remaining.isEmpty {
+      if !remainingIndices.isEmpty {
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(250))
+          try? await Task.sleep(for: .milliseconds(350))
           guard playerState.currentlyPlaying?.asSong == seedSong else { return }
-          playerState.player.appendContextQueue(playables: remaining)
-          playerState.syncQueues()
+          let nextChunk = remainingIndices.prefix(windowSize - initialBatchSize).map { Song(managedObject: all[$0]) }
+          if !nextChunk.isEmpty {
+            playerState.player.appendContextQueue(playables: nextChunk)
+            playerState.scheduleQueueSync()
+          }
+          var cursor = windowSize - initialBatchSize
+          if cursor < remainingIndices.count {
+            playerState.setDeferredQueueFiller {
+              guard cursor < remainingIndices.count else { return [] }
+              let end = min(cursor + 24, remainingIndices.count)
+              let slice = remainingIndices[cursor..<end].map { Song(managedObject: all[$0]) }
+              cursor = end
+              return slice
+            }
+          }
         }
       }
     } else {
-      let firstBatch = all.prefix(min(initialBatchSize, maxTotal)).map { Song(managedObject: $0) }
-      let remaining = all.dropFirst(initialBatchSize).prefix(max(maxTotal - initialBatchSize, 0))
-        .map { Song(managedObject: $0) }
+      let firstEnd = min(initialBatchSize, all.count)
+      let firstBatch = (0..<firstEnd).map { Song(managedObject: all[$0]) }
       guard let seedSong = firstBatch.first else { return }
 
+      playerState.setDeferredQueueFiller(nil)
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
-      if !remaining.isEmpty {
+      if firstEnd < all.count {
         Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(250))
+          try? await Task.sleep(for: .milliseconds(350))
           guard playerState.currentlyPlaying?.asSong == seedSong else { return }
-          playerState.player.appendContextQueue(playables: remaining)
-          playerState.syncQueues()
+          let secondEnd = min(windowSize, all.count)
+          let nextChunk = (firstEnd..<secondEnd).map { Song(managedObject: all[$0]) }
+          if !nextChunk.isEmpty {
+            playerState.player.appendContextQueue(playables: nextChunk)
+            playerState.scheduleQueueSync()
+          }
+          var cursor = secondEnd
+          if cursor < all.count {
+            playerState.setDeferredQueueFiller {
+              guard cursor < all.count else { return [] }
+              let end = min(cursor + 24, all.count)
+              let slice = (cursor..<end).map { Song(managedObject: all[$0]) }
+              cursor = end
+              return slice
+            }
+          }
         }
       }
     }
   }
 
-  private func playSong(songMO: SongMO) {
+  private func playSong(at index: Int, songMO: SongMO) {
     let list = songMOs
     let tappedSong = Song(managedObject: songMO)
     AppHaptics.tap()
-    guard let index = list.firstIndex(where: { $0.objectID == songMO.objectID }) else {
+    let resolvedIndex: Int
+    if index < list.count, list[index].objectID == songMO.objectID {
+      resolvedIndex = index
+    } else if let found = list.firstIndex(where: { $0.objectID == songMO.objectID }) {
+      resolvedIndex = found
+    } else {
       EntityActionCoordinator.play(container: tappedSong, playerState: playerState)
       return
     }
-    let contextName = category == .favorites ? "Favorite Songs" : "Songs"
-    let initialAfter = 3
-    let endInitial = min(index + 1 + initialAfter, list.count)
-    let firstBatch = list[index ..< endInitial].map { Song(managedObject: $0) }
 
+    let contextName = category == .favorites ? "Favorite Songs" : "Songs"
+    let endInitial = min(resolvedIndex + 4, list.count)
+    let firstBatch = (resolvedIndex..<endInitial).map { Song(managedObject: list[$0]) }
+
+    playerState.setDeferredQueueFiller(nil)
     playerState.play(context: PlayContext(name: contextName, index: 0, playables: firstBatch))
 
-    let maxAfter = min(index + playerState.player.maxSongsToAddOnce, list.count)
-    if endInitial < maxAfter {
-      let remaining = list[endInitial ..< maxAfter].map { Song(managedObject: $0) }
+    if endInitial < list.count {
       Task { @MainActor in
-        try? await Task.sleep(for: .milliseconds(250))
+        try? await Task.sleep(for: .milliseconds(350))
         guard playerState.currentlyPlaying?.asSong == tappedSong else { return }
-        playerState.player.appendContextQueue(playables: remaining)
-        playerState.syncQueues()
+        let secondEnd = min(endInitial + 28, list.count)
+        let nextChunk = (endInitial..<secondEnd).map { Song(managedObject: list[$0]) }
+        if !nextChunk.isEmpty {
+          playerState.player.appendContextQueue(playables: nextChunk)
+          playerState.scheduleQueueSync()
+        }
+        var cursor = secondEnd
+        if cursor < list.count {
+          playerState.setDeferredQueueFiller {
+            guard cursor < list.count else { return [] }
+            let end = min(cursor + 24, list.count)
+            let slice = (cursor..<end).map { Song(managedObject: list[$0]) }
+            cursor = end
+            return slice
+          }
+        }
       }
     }
   }

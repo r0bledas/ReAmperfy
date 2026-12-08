@@ -31,7 +31,7 @@ enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
-    case .smartAffinity: "Smart Affinity"
+    case .smartAffinity: "Smart Shuffle"
     case .relatedSongs: "Related Songs"
     case .wholeLibrary: "Whole Library"
     }
@@ -40,7 +40,7 @@ enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
   var subtitle: String {
     switch self {
     case .smartAffinity:
-      "Queues songs you're likeliest to keep playing based on your on-device retention and transition patterns."
+      "Queues songs you're likeliest to enjoy next."
     case .relatedSongs:
       "Queue similar tracks when a song or queue ends."
     case .wholeLibrary:

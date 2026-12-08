@@ -15,10 +15,10 @@ import SwiftUI
 
 struct ListeningIntelligenceView: View {
   private enum LeaderboardTab: String, CaseIterable, Identifiable {
-    case noSkipHooks = "No-Skip"
-    case mostListened = "Time"
-    case rewound = "Rewinds"
-    case mostSkipped = "Skipped"
+    case favorites = "Favorites"
+    case mostPlayed = "Time"
+    case replayed = "Replayed"
+    case skipped = "Skipped"
 
     var id: String { rawValue }
   }
@@ -31,7 +31,7 @@ struct ListeningIntelligenceView: View {
   private var playerState
 
   @State
-  private var selectedTab: LeaderboardTab = .noSkipHooks
+  private var selectedTab: LeaderboardTab = .favorites
   @State
   private var exportURL: URL?
   @State
@@ -45,44 +45,37 @@ struct ListeningIntelligenceView: View {
     store.snapshot()
   }
 
-  private var rules: [DiscoveredConditionalRule] {
-    store.discoveredRules(limitPerKind: 5)
+  private var backToBackPairings: [DiscoveredConditionalRule] {
+    store.discoveredRules(limitPerKind: 4)
+      .filter { $0.kind == .songMomentum || $0.kind == .artistMomentum }
   }
 
   var body: some View {
     List {
       overviewSection
 
-      smartAffinityBannerSection
+      smartShuffleSection
 
-      conditionalRulesSection
+      if !backToBackPairings.isEmpty {
+        backToBackSection
+      }
 
       timeOfDaySection
 
       leaderboardSection
 
-      if !snapshot.recentEvents.isEmpty {
-        recentSignalsSection
-      }
-
       controlsSection
     }
-    .navigationTitle("Listening Intelligence")
+    .navigationTitle("Listening Activity")
     .navigationBarTitleDisplayMode(.inline)
-    .onAppear {
-      exportURL = store.createExportFileURL()
-    }
-    .onChange(of: store.revision) { _, _ in
-      exportURL = store.createExportFileURL()
-    }
-    .alert("Reset Listening Intelligence?", isPresented: $isShowingResetAlert) {
+    .alert("Clear Listening Activity?", isPresented: $isShowingResetAlert) {
       Button("Cancel", role: .cancel) {}
-      Button("Reset All Data", role: .destructive) {
+      Button("Clear Activity", role: .destructive) {
         store.clearAll()
-        exportURL = store.createExportFileURL()
+        exportURL = nil
       }
     } message: {
-      Text("Clears all on-device listening retention profiles, transition rules, and behavioral logs for this account.")
+      Text("This clears your listening history stats and resets Smart Shuffle personalization on this device.")
     }
   }
 
@@ -93,76 +86,51 @@ struct ListeningIntelligenceView: View {
       VStack(spacing: 10) {
         HStack(spacing: 10) {
           metricTile(
-            title: "True Time Heard",
+            title: "Listening Time",
             value: ListeningIntelligenceStore.formatListeningDuration(snapshot.totalListenedSeconds),
-            subtitle: "\(snapshot.totalTrackedPlays.formatted()) tracked plays",
+            subtitle: "\(snapshot.totalTrackedPlays.formatted()) plays",
             icon: "headphones",
             tint: themeState.accentColor
           )
 
           metricTile(
-            title: "Avg Retention",
+            title: "Completion",
             value: snapshot.totalTrackedPlays > 0
               ? "\(Int((snapshot.overallAverageCompletion * 100).rounded()))%"
               : "—",
             subtitle: snapshot.totalTrackedPlays > 0
-              ? "\(Int((snapshot.overallCompletionRate * 100).rounded()))% full finishes"
+              ? "\(Int((snapshot.overallCompletionRate * 100).rounded()))% finished"
               : "No plays yet",
-            icon: "chart.line.uptrend.xyaxis",
+            icon: "checkmark.circle.fill",
             tint: Color.green
           )
         }
 
         HStack(spacing: 10) {
           metricTile(
-            title: "15s Hook Survival",
+            title: "Kept Playing",
             value: snapshot.totalTrackedPlays > 0
               ? "\(Int((snapshot.overallFirst15sSurvivalRate * 100).rounded()))%"
               : "—",
             subtitle: snapshot.totalTrackedPlays > 0
-              ? "\(Int((snapshot.overallEarlySkipRate * 100).rounded()))% early skips"
-              : "Stayed past 0:15",
-            icon: "bolt.heart.fill",
+              ? "\(Int((snapshot.overallEarlySkipRate * 100).rounded()))% skipped"
+              : "Past intro",
+            icon: "play.fill",
             tint: Color.orange
           )
 
           metricTile(
-            title: "Rewinds & Loops",
+            title: "Replays",
             value: "\((snapshot.totalRewinds + snapshot.totalReplays).formatted())",
-            subtitle: "\(snapshot.totalRewinds) rewinds · \(snapshot.totalReplays) replays",
-            icon: "arrow.counterclockwise.circle.fill",
+            subtitle: "Rewinds & loops",
+            icon: "repeat",
             tint: Color.purple
           )
-        }
-
-        if snapshot.totalListenedSeconds > 0 {
-          let offlineFraction = min(
-            max(snapshot.offlineListenedSeconds / max(snapshot.totalListenedSeconds, 1), 0),
-            1
-          )
-          HStack(spacing: 8) {
-            Image(systemName: "internaldrive")
-              .font(.caption)
-              .foregroundStyle(Color.secondary)
-            Text("Downloaded \(Int((offlineFraction * 100).rounded()))%")
-              .font(.caption.monospacedDigit())
-              .foregroundStyle(Color.secondary)
-            Spacer()
-            Text("Streamed \(100 - Int((offlineFraction * 100).rounded()))%")
-              .font(.caption.monospacedDigit())
-              .foregroundStyle(Color.secondary)
-            Image(systemName: "dot.radiowaves.left.and.right")
-              .font(.caption)
-              .foregroundStyle(Color.secondary)
-          }
-          .padding(.top, 2)
         }
       }
       .padding(.vertical, 4)
       .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
       .listRowBackground(Color.clear)
-    } footer: {
-      Text("Scrubbing forward is excluded from True Time Heard. All behavioral recollection runs 100% locally on this device.")
     }
   }
 
@@ -203,24 +171,24 @@ struct ListeningIntelligenceView: View {
     )
   }
 
-  // MARK: - 2. Smart Affinity Activation Row
+  // MARK: - 2. Smart Shuffle Row
 
-  private var smartAffinityBannerSection: some View {
+  private var smartShuffleSection: some View {
     Section {
       let isSmartActive = settings.isAutoplayEnabled && settings.nonstopPlaybackMode == .smartAffinity
       HStack(spacing: 12) {
         Image(systemName: "sparkles")
           .font(.title3.weight(.semibold))
           .foregroundStyle(themeState.accentColor)
-          .frame(width: 32)
+          .frame(width: 30)
 
         VStack(alignment: .leading, spacing: 2) {
-          Text("Smart Affinity Autoplay")
+          Text("Smart Shuffle")
             .font(.subheadline.weight(.semibold))
           Text(
             isSmartActive
-              ? "Active — Nonstop Playback uses your retention & transition graph."
-              : "Use learned 'if this, then that' retention rules to queue nonstop tracks."
+              ? "Adapting your autoplay queue to your taste."
+              : "Queues songs you're likeliest to enjoy next."
           )
           .font(.caption)
           .foregroundStyle(Color.secondary)
@@ -228,207 +196,103 @@ struct ListeningIntelligenceView: View {
 
         Spacer(minLength: 8)
 
-        if isSmartActive {
-          Text("Active")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(themeState.accentColor)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(themeState.accentColor.opacity(0.15), in: Capsule())
-        } else {
-          Button("Enable") {
-            AppHaptics.tap()
-            settings.isAutoplayEnabled = true
-            settings.nonstopPlaybackMode = .smartAffinity
-          }
-          .font(.caption.weight(.semibold))
-          .buttonStyle(.borderedProminent)
-        }
+        Toggle(
+          "",
+          isOn: Binding(
+            get: { isSmartActive },
+            set: { enabled in
+              AppHaptics.tap()
+              if enabled {
+                settings.nonstopPlaybackMode = .smartAffinity
+                settings.isAutoplayEnabled = true
+              } else {
+                settings.isAutoplayEnabled = false
+              }
+            }
+          )
+        )
+        .labelsHidden()
       }
       .padding(.vertical, 2)
     }
   }
 
-  // MARK: - 3. "If This, Then That" Conditional Rules
+  // MARK: - 3. Played Back-to-Back
 
-  private var conditionalRulesSection: some View {
-    Section {
-      if rules.isEmpty {
-        VStack(alignment: .leading, spacing: 6) {
-          Label("Learning Your Transition Graph", systemImage: "point.3.connected.trianglepath.dotted")
-            .font(.subheadline.weight(.semibold))
-          Text("Play songs normally — as one song flows into the next, ReAmperfy discovers which song, artist, and genre sequences keep you listening versus trigger early skips.")
-            .font(.caption)
-            .foregroundStyle(Color.secondary)
+  private var backToBackSection: some View {
+    Section("Played Back-to-Back") {
+      ForEach(backToBackPairings) { rule in
+        if rule.kind == .songMomentum {
+          Button {
+            playSongTransitionPair(rule.edge)
+          } label: {
+            pairingRow(
+              sourceName: rule.edge.sourceName,
+              targetName: rule.edge.targetName,
+              subtitle: rule.edge.targetSubtitle,
+              retentionRate: rule.retentionRate,
+              isPlayable: true
+            )
+          }
+          .buttonStyle(.plain)
+        } else {
+          pairingRow(
+            sourceName: rule.edge.sourceName,
+            targetName: rule.edge.targetName,
+            subtitle: "Artists",
+            retentionRate: rule.retentionRate,
+            isPlayable: false
+          )
         }
-        .padding(.vertical, 6)
-      } else {
-        ForEach(rules) { rule in
-          conditionalRuleRow(rule)
-        }
-      }
-    } header: {
-      Text("If This, Then That · Learned Rules")
-    } footer: {
-      if !rules.isEmpty {
-        Text("Tap any Song → Song chain to play that sequence immediately.")
       }
     }
   }
 
-  @ViewBuilder
-  private func conditionalRuleRow(_ rule: DiscoveredConditionalRule) -> some View {
-    switch rule.kind {
-    case .songMomentum:
-      Button {
-        playSongTransitionPair(rule.edge)
-      } label: {
-        ruleCardContent(
-          badgeText: "Song Chain",
-          badgeIcon: "arrow.triangle.branch",
-          badgeColor: themeState.accentColor,
-          sourceName: rule.edge.sourceName,
-          sourceSub: rule.edge.sourceSubtitle,
-          targetName: rule.edge.targetName,
-          targetSub: rule.edge.targetSubtitle,
-          metricText: "\(Int((rule.retentionRate * 100).rounded()))% retained",
-          detailText: liftSummary(rule: rule),
-          isPositive: true,
-          isPlayable: true
-        )
-      }
-      .buttonStyle(.plain)
-
-    case .artistMomentum:
-      ruleCardContent(
-        badgeText: "Artist Bridge",
-        badgeIcon: "music.mic",
-        badgeColor: Color.green,
-        sourceName: rule.edge.sourceName,
-        sourceSub: "",
-        targetName: rule.edge.targetName,
-        targetSub: "",
-        metricText: "\(Int((rule.retentionRate * 100).rounded()))% retained",
-        detailText: "\(rule.edge.count)× transitions",
-        isPositive: true,
-        isPlayable: false
-      )
-
-    case .genreBridge:
-      ruleCardContent(
-        badgeText: "Genre Flow",
-        badgeIcon: "guitars",
-        badgeColor: Color.teal,
-        sourceName: rule.edge.sourceName,
-        sourceSub: "",
-        targetName: rule.edge.targetName,
-        targetSub: "",
-        metricText: "\(Int((rule.retentionRate * 100).rounded()))% retained",
-        detailText: "\(rule.edge.count)× transitions",
-        isPositive: true,
-        isPlayable: false
-      )
-
-    case .skipTrigger:
-      ruleCardContent(
-        badgeText: "Skip Clash",
-        badgeIcon: "forward.end.alt.fill",
-        badgeColor: Color.orange,
-        sourceName: rule.edge.sourceName,
-        sourceSub: "",
-        targetName: rule.edge.targetName,
-        targetSub: "",
-        metricText: "\(Int((rule.edge.earlySkipRate * 100).rounded()))% skipped",
-        detailText: "Avoided after \(rule.edge.sourceName) (\(rule.edge.count)×)",
-        isPositive: false,
-        isPlayable: false
-      )
-    }
-  }
-
-  private func ruleCardContent(
-    badgeText: String,
-    badgeIcon: String,
-    badgeColor: Color,
+  private func pairingRow(
     sourceName: String,
-    sourceSub: String,
     targetName: String,
-    targetSub: String,
-    metricText: String,
-    detailText: String,
-    isPositive: Bool,
+    subtitle: String,
+    retentionRate: Double,
     isPlayable: Bool
   ) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 6) {
-        Label(badgeText, systemImage: badgeIcon)
-          .font(.caption2.weight(.semibold))
-          .foregroundStyle(badgeColor)
-          .padding(.horizontal, 7)
-          .padding(.vertical, 3)
-          .background(badgeColor.opacity(0.14), in: Capsule())
-
-        Spacer()
-
-        Text(metricText)
-          .font(.caption.weight(.bold).monospacedDigit())
-          .foregroundStyle(isPositive ? Color.green : Color.orange)
-      }
-
-      HStack(alignment: .center, spacing: 8) {
-        VStack(alignment: .leading, spacing: 1) {
-          Text("If \(sourceName)")
+    HStack(spacing: 10) {
+      VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 6) {
+          Text(sourceName)
             .font(.subheadline.weight(.medium))
             .foregroundStyle(Color.primary)
             .lineLimit(1)
-          if !sourceSub.isEmpty {
-            Text(sourceSub)
-              .font(.caption2)
-              .foregroundStyle(Color.secondary)
-              .lineLimit(1)
-          }
-        }
-
-        Image(systemName: "arrow.right")
-          .font(.caption.weight(.bold))
-          .foregroundStyle(Color.secondary)
-
-        VStack(alignment: .leading, spacing: 1) {
-          Text("Then \(targetName)")
+          Image(systemName: "arrow.right")
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(Color.secondary)
+          Text(targetName)
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(Color.primary)
             .lineLimit(1)
-          if !targetSub.isEmpty {
-            Text(targetSub)
-              .font(.caption2)
-              .foregroundStyle(Color.secondary)
-              .lineLimit(1)
-          }
         }
 
-        Spacer(minLength: 4)
-
-        if isPlayable {
-          Image(systemName: "play.circle.fill")
-            .font(.title3)
-            .foregroundStyle(themeState.accentColor)
+        if !subtitle.isEmpty {
+          Text(subtitle)
+            .font(.caption)
+            .foregroundStyle(Color.secondary)
+            .lineLimit(1)
         }
       }
 
-      Text(detailText)
-        .font(.caption2)
-        .foregroundStyle(Color.secondary)
-    }
-    .padding(.vertical, 4)
-    .contentShape(Rectangle())
-  }
+      Spacer(minLength: 6)
 
-  private func liftSummary(rule: DiscoveredConditionalRule) -> String {
-    let liftPct = Int((rule.liftOverBaseline * 100).rounded())
-    if liftPct >= 3 {
-      return "+\(liftPct)% higher retention after \(rule.edge.sourceName) · \(rule.edge.count)×"
+      Text("\(Int((retentionRate * 100).rounded()))%")
+        .font(.caption.weight(.semibold).monospacedDigit())
+        .foregroundStyle(Color.secondary)
+
+      if isPlayable {
+        Image(systemName: "play.circle.fill")
+          .font(.title3)
+          .foregroundStyle(themeState.accentColor)
+      }
     }
-    return "Observed \(rule.edge.count)× in sequence"
+    .padding(.vertical, 2)
+    .contentShape(Rectangle())
   }
 
   private func playSongTransitionPair(_ edge: TransitionEdge) {
@@ -443,15 +307,14 @@ struct ListeningIntelligenceView: View {
     }
     AppHaptics.tap()
     playerState.play(
-      context: PlayContext(name: "Momentum Chain", playables: [first, second])
+      context: PlayContext(name: "Smart Shuffle", playables: [first, second])
     )
   }
 
-  // MARK: - 4. Time-of-Day & 24-Hour Retention Strip
+  // MARK: - 4. Time of Day
 
   private var timeOfDaySection: some View {
-    Section("Time-of-Day Retention") {
-      // 24-hour bar strip
+    Section("By Time of Day") {
       let maxHourSeconds = max(
         (0..<24).compactMap { snapshot.hourlyCounters[$0]?.listenedSeconds }.max() ?? 1,
         1
@@ -505,7 +368,7 @@ struct ListeningIntelligenceView: View {
           VStack(alignment: .leading, spacing: 2) {
             Text(bucket.title)
               .font(.subheadline.weight(.medium))
-            Text(summary.topArtist.map { "\(bucket.hoursLabel) · Top: \($0)" } ?? bucket.hoursLabel)
+            Text(summary.topArtist ?? bucket.hoursLabel)
               .font(.caption)
               .foregroundStyle(Color.secondary)
               .lineLimit(1)
@@ -514,14 +377,9 @@ struct ListeningIntelligenceView: View {
           Spacer()
 
           if summary.plays > 0 {
-            VStack(alignment: .trailing, spacing: 2) {
-              Text("\(Int((summary.avgRetention * 100).rounded()))% retained")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(Color.primary)
-              Text(ListeningIntelligenceStore.formatListeningDuration(summary.seconds))
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(Color.secondary)
-            }
+            Text(ListeningIntelligenceStore.formatListeningDuration(summary.seconds))
+              .font(.subheadline.monospacedDigit())
+              .foregroundStyle(Color.secondary)
           } else {
             Text("—")
               .font(.caption)
@@ -563,11 +421,11 @@ struct ListeningIntelligenceView: View {
     return (plays, seconds, avg, bestArtist)
   }
 
-  // MARK: - 5. Song Behavioral Leaderboard
+  // MARK: - 5. Top Tracks
 
   private var leaderboardSection: some View {
-    Section {
-      Picker("Category", selection: $selectedTab) {
+    Section("Top Tracks") {
+      Picker("Filter", selection: $selectedTab) {
         ForEach(LeaderboardTab.allCases) { tab in
           Text(tab.rawValue).tag(tab)
         }
@@ -577,7 +435,7 @@ struct ListeningIntelligenceView: View {
 
       let items = rankedSongs(for: selectedTab)
       if items.isEmpty {
-        Text("No matching tracks recorded yet.")
+        Text("No songs recorded here yet.")
           .font(.caption)
           .foregroundStyle(Color.secondary)
           .padding(.vertical, 6)
@@ -612,15 +470,13 @@ struct ListeningIntelligenceView: View {
           .buttonStyle(.plain)
         }
       }
-    } header: {
-      Text("Track Retention Leaderboard")
     }
   }
 
   private func rankedSongs(for tab: LeaderboardTab) -> [SongIntelligenceProfile] {
     let all = Array(snapshot.songProfiles.values)
     switch tab {
-    case .noSkipHooks:
+    case .favorites:
       let prior = snapshot.overallAverageCompletion
       return all
         .filter { $0.totalPlays >= 1 && $0.earlySkipRate < 0.5 }
@@ -629,24 +485,24 @@ struct ListeningIntelligenceView: View {
           let r = $1.smoothedRetention(priorMean: prior) + 0.03 * Double(min($1.completedCount, 6))
           return l > r
         }
-        .prefix(12)
+        .prefix(10)
         .map { $0 }
 
-    case .mostListened:
+    case .mostPlayed:
       return all
         .filter { $0.totalListenedSeconds > 0 }
         .sorted { $0.totalListenedSeconds > $1.totalListenedSeconds }
-        .prefix(12)
+        .prefix(10)
         .map { $0 }
 
-    case .rewound:
+    case .replayed:
       return all
         .filter { ($0.rewindCount + $0.replayCount) > 0 }
         .sorted { ($0.rewindCount + $0.replayCount) > ($1.rewindCount + $1.replayCount) }
-        .prefix(12)
+        .prefix(10)
         .map { $0 }
 
-    case .mostSkipped:
+    case .skipped:
       return all
         .filter { ($0.earlySkipCount + $0.midSkipCount) > 0 }
         .sorted {
@@ -654,7 +510,7 @@ struct ListeningIntelligenceView: View {
           let r = Double($1.earlySkipCount) * 1.5 + Double($1.midSkipCount)
           return l > r
         }
-        .prefix(12)
+        .prefix(10)
         .map { $0 }
     }
   }
@@ -665,47 +521,25 @@ struct ListeningIntelligenceView: View {
     tab: LeaderboardTab
   ) -> some View {
     switch tab {
-    case .noSkipHooks:
-      VStack(alignment: .trailing, spacing: 2) {
-        Text("\(Int((prof.averageCompletion * 100).rounded()))%")
-          .font(.subheadline.weight(.bold).monospacedDigit())
-          .foregroundStyle(Color.green)
-        Text("\(prof.completedCount)/\(prof.totalPlays) full")
-          .font(.caption2.monospacedDigit())
-          .foregroundStyle(Color.secondary)
-      }
+    case .favorites:
+      Text("\(Int((prof.averageCompletion * 100).rounded()))%")
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(Color.secondary)
 
-    case .mostListened:
-      VStack(alignment: .trailing, spacing: 2) {
-        Text(ListeningIntelligenceStore.formatListeningDuration(prof.totalListenedSeconds))
-          .font(.subheadline.weight(.bold).monospacedDigit())
-          .foregroundStyle(Color.primary)
-        Text("\(Int((prof.averageCompletion * 100).rounded()))% retained")
-          .font(.caption2.monospacedDigit())
-          .foregroundStyle(Color.secondary)
-      }
+    case .mostPlayed:
+      Text(ListeningIntelligenceStore.formatListeningDuration(prof.totalListenedSeconds))
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(Color.secondary)
 
-    case .rewound:
-      VStack(alignment: .trailing, spacing: 2) {
-        Text("\(prof.rewindCount + prof.replayCount)×")
-          .font(.subheadline.weight(.bold).monospacedDigit())
-          .foregroundStyle(Color.purple)
-        Text("\(prof.rewindCount) rw · \(prof.replayCount) loop")
-          .font(.caption2.monospacedDigit())
-          .foregroundStyle(Color.secondary)
-      }
+    case .replayed:
+      Text("\(prof.rewindCount + prof.replayCount)×")
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(Color.secondary)
 
-    case .mostSkipped:
-      VStack(alignment: .trailing, spacing: 2) {
-        Text("\(prof.earlySkipCount + prof.midSkipCount) skips")
-          .font(.subheadline.weight(.bold).monospacedDigit())
-          .foregroundStyle(Color.orange)
-        if let avgSkip = prof.averageSkipTimestamp {
-          Text("Avg @ \(ListeningIntelligenceStore.formatTimestamp(avgSkip))")
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(Color.secondary)
-        }
-      }
+    case .skipped:
+      Text("\(prof.earlySkipCount + prof.midSkipCount)×")
+        .font(.subheadline.weight(.semibold).monospacedDigit())
+        .foregroundStyle(Color.secondary)
     }
   }
 
@@ -721,84 +555,34 @@ struct ListeningIntelligenceView: View {
     EntityActionCoordinator.play(container: song, playerState: playerState)
   }
 
-  // MARK: - 6. Recent Micro-Event Log (Glass-Box Transparency)
-
-  private var recentSignalsSection: some View {
-    Section("Recent Captured Signals") {
-      ForEach(snapshot.recentEvents.prefix(10)) { event in
-        HStack(spacing: 10) {
-          Circle()
-            .fill(outcomeColor(event.outcome))
-            .frame(width: 8, height: 8)
-
-          VStack(alignment: .leading, spacing: 2) {
-            Text(event.title)
-              .font(.subheadline.weight(.medium))
-              .lineLimit(1)
-            Text(eventSummarySubtitle(event))
-              .font(.caption2)
-              .foregroundStyle(Color.secondary)
-              .lineLimit(1)
-          }
-
-          Spacer(minLength: 6)
-
-          VStack(alignment: .trailing, spacing: 2) {
-            Text("\(Int((event.completionRatio * 100).rounded()))%")
-              .font(.caption.weight(.bold).monospacedDigit())
-              .foregroundStyle(outcomeColor(event.outcome))
-            Text(ListeningIntelligenceStore.formatListeningDuration(event.listenedSeconds))
-              .font(.caption2.monospacedDigit())
-              .foregroundStyle(Color.secondary)
-          }
-        }
-      }
-    }
-  }
-
-  private func outcomeColor(_ outcome: TrackPlayOutcome) -> Color {
-    switch outcome {
-    case .replayed: return Color.purple
-    case .completed: return Color.green
-    case .midSkip: return Color.yellow
-    case .earlySkip: return Color.orange
-    case .abandoned: return Color.secondary
-    }
-  }
-
-  private func eventSummarySubtitle(_ event: ListeningEventRecord) -> String {
-    var parts: [String] = [event.outcome.title, event.initiation.title, event.timeBucket.title]
-    if let prev = event.precedingSongTitle, !prev.isEmpty {
-      parts.append("after \(prev)")
-    }
-    return parts.joined(separator: " · ")
-  }
-
-  // MARK: - 7. Privacy & Export Controls
+  // MARK: - 6. Controls
 
   private var controlsSection: some View {
     Section {
-      Toggle("Collect Listening Intelligence", isOn: $settings.isListeningIntelligenceEnabled)
+      Toggle("Track Listening Activity", isOn: $settings.isListeningIntelligenceEnabled)
 
       if let exportURL {
         ShareLink(
           item: exportURL,
-          preview: SharePreview("ReAmperfy Listening Intelligence JSON")
+          preview: SharePreview("Listening Activity")
         ) {
-          Label("Export Raw Intelligence JSON", systemImage: "square.and.arrow.up")
+          Label("Share Exported File", systemImage: "square.and.arrow.up")
         }
+      } else {
+        Button {
+          exportURL = store.createExportFileURL()
+        } label: {
+          Label("Export Activity", systemImage: "square.and.arrow.up")
+        }
+        .disabled(snapshot.totalTrackedPlays == 0)
       }
 
       Button(role: .destructive) {
         isShowingResetAlert = true
       } label: {
-        Label("Reset Listening Intelligence", systemImage: "trash")
+        Label("Clear Activity", systemImage: "trash")
       }
       .disabled(snapshot.totalTrackedPlays == 0 && snapshot.recentEvents.isEmpty)
-    } header: {
-      Text("Privacy & Data Ownership")
-    } footer: {
-      Text("Zero external servers or analytics SDKs. Every retention ratio, skip timestamp, and transition rule lives exclusively in your local Application Support folder.")
     }
   }
 }

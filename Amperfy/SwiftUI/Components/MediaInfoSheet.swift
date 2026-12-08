@@ -188,56 +188,26 @@ struct MediaInfoSheet: View {
   private var listeningIntelligenceSection: some View {
     let store = ListeningIntelligenceStore.shared
     if let song, let prof = store.songProfile(songID: song.id, accountIdent: song.account?.info.ident) {
-      Section("Listening Intelligence") {
-        infoRow("True Time Heard", ListeningIntelligenceStore.formatListeningDuration(prof.totalListenedSeconds))
-        infoRow("Avg Track Retention", "\(Int((prof.averageCompletion * 100).rounded()))%")
-        infoRow("15s Hook Survival", "\(Int((prof.first15sSurvivalRate * 100).rounded()))%")
-        infoRow(
-          "Outcomes",
-          "\(prof.completedCount) full · \(prof.earlySkipCount) early skips"
-        )
+      Section("Listening Activity") {
+        infoRow("Listening Time", ListeningIntelligenceStore.formatListeningDuration(prof.totalListenedSeconds))
+        infoRow("Avg Completion", "\(Int((prof.averageCompletion * 100).rounded()))%")
+        infoRow("Played / Skipped", "\(prof.completedCount) finished · \(prof.earlySkipCount) skipped")
         if (prof.rewindCount + prof.replayCount) > 0 {
-          infoRow("Rewinds & Loops", "\(prof.rewindCount) rewinds · \(prof.replayCount) loops")
-        }
-        if let avgSkip = prof.averageSkipTimestamp {
-          infoRow("Avg Skip Point", ListeningIntelligenceStore.formatTimestamp(avgSkip))
+          infoRow("Replays", "\(prof.rewindCount + prof.replayCount)×")
         }
         if let incoming = store.bestIncomingSongTransition(for: song.id, accountIdent: song.account?.info.ident) {
-          infoRow(
-            "Best Played After",
-            "\(incoming.sourceName) (\(Int((incoming.averageNextCompletion * 100).rounded()))%)"
-          )
+          infoRow("Plays Well After", incoming.sourceName)
         }
         if let outgoing = store.bestOutgoingSongTransition(for: song.id, accountIdent: song.account?.info.ident) {
-          infoRow(
-            "Leads Best Into",
-            "\(outgoing.targetName) (\(Int((outgoing.averageNextCompletion * 100).rounded()))%)"
-          )
-        }
-        if let bestBucket = prof.bestTimeBucket {
-          infoRow(
-            "Peak Time Window",
-            "\(bestBucket.bucket.title) (\(Int((bestBucket.counter.averageCompletion * 100).rounded()))%)"
-          )
+          infoRow("Plays Well Before", outgoing.targetName)
         }
       }
     } else if let album, let summary = store.albumSummary(albumID: album.id, accountIdent: album.account?.info.ident) {
-      Section("Listening Intelligence") {
-        infoRow("True Time Heard", ListeningIntelligenceStore.formatListeningDuration(summary.totalListenedSeconds))
-        infoRow("Avg Track Retention", "\(Int((summary.averageCompletion * 100).rounded()))%")
-        infoRow("15s Hook Survival", "\(Int((summary.first15sSurvivalRate * 100).rounded()))%")
-        infoRow(
-          "Outcomes",
-          "\(summary.completedCount) full · \(summary.earlySkipCount) early skips"
-        )
-        if summary.rewindOrReplayCount > 0 {
-          infoRow("Rewinds & Loops", "\(summary.rewindOrReplayCount)×")
-        }
+      Section("Listening Activity") {
+        infoRow("Listening Time", ListeningIntelligenceStore.formatListeningDuration(summary.totalListenedSeconds))
+        infoRow("Avg Completion", "\(Int((summary.averageCompletion * 100).rounded()))%")
         if let topTitle = summary.topRetentionSongTitle {
-          infoRow("Highest Retention Track", topTitle)
-        }
-        if let skipTitle = summary.mostSkippedSongTitle {
-          infoRow("Most Skipped Track", skipTitle)
+          infoRow("Top Track", topTitle)
         }
       }
     } else if let artist,
@@ -246,31 +216,14 @@ struct MediaInfoSheet: View {
                 artistName: artist.name,
                 accountIdent: artist.account?.info.ident
               ) {
-      Section("Listening Intelligence") {
-        infoRow("True Time Heard", ListeningIntelligenceStore.formatListeningDuration(prof.totalListenedSeconds))
-        infoRow("Avg Track Retention", "\(Int((prof.averageCompletion * 100).rounded()))%")
-        infoRow("15s Hook Survival", "\(Int((prof.first15sSurvivalRate * 100).rounded()))%")
-        infoRow(
-          "Outcomes",
-          "\(prof.completedCount) full · \(prof.earlySkipCount) early skips"
-        )
-        if prof.rewindOrReplayCount > 0 {
-          infoRow("Rewinds & Loops", "\(prof.rewindOrReplayCount)×")
-        }
+      Section("Listening Activity") {
+        infoRow("Listening Time", ListeningIntelligenceStore.formatListeningDuration(prof.totalListenedSeconds))
+        infoRow("Avg Completion", "\(Int((prof.averageCompletion * 100).rounded()))%")
         if let outgoing = store.bestOutgoingArtistTransition(
           for: prof.entityID,
           accountIdent: artist.account?.info.ident
         ) {
-          infoRow(
-            "Flows Best Into",
-            "\(outgoing.targetName) (\(Int((outgoing.averageNextCompletion * 100).rounded()))%)"
-          )
-        }
-        if let bestBucket = prof.bestTimeBucket {
-          infoRow(
-            "Peak Time Window",
-            "\(bestBucket.bucket.title) (\(Int((bestBucket.counter.averageCompletion * 100).rounded()))%)"
-          )
+          infoRow("Similar Flow", outgoing.targetName)
         }
       }
     }

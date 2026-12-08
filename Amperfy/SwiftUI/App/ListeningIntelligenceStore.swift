@@ -480,7 +480,11 @@ final class ListeningIntelligenceStore {
   }
 
   private init() {
-    loadFromDisk()
+    loadFromDiskAsync()
+  }
+
+  func prewarm() {
+    // Triggers lazy singleton init early during MainShellView startup off the tap critical path.
   }
 
   var isCollectionEnabled: Bool {
@@ -1243,13 +1247,13 @@ final class ListeningIntelligenceStore {
       }
     }
 
-    // 3. Mix in random exploration candidates from library so new transitions keep getting discovered
-    let explorationPool = library.getRandomSongs(
-      for: account,
-      count: max(count * 2, 60),
-      onlyCached: isOffline
+    // 3. Mix in O(count) random exploration candidates from the prewarmed FRC (zero full-table SQLite scan)
+    let explorationPool = SongsLibraryPreloader.shared.sampleRandomSongs(
+      account: account,
+      excluding: seedSong,
+      count: max(count, 24)
     )
-    for song in explorationPool where song != seedSong && song.isAvailableToUser() && (!isOffline || song.isCached) {
+    for song in explorationPool {
       if candidateMap[song.id] == nil {
         candidateMap[song.id] = song
       }
@@ -1257,17 +1261,20 @@ final class ListeningIntelligenceStore {
 
     guard !candidateMap.isEmpty else { return [] }
 
-    let seedGenre = (seedSong.genre?.name ?? seedSong.album?.genre?.name ?? "")
+    let seedGenre = (snap.songProfiles[seedSong.id]?.genreName ?? seedSong.genre?.name ?? "")
       .trimmingCharacters(in: .whitespacesAndNewlines)
     let recentSet = Set(recentSessionSongIDs.suffix(20))
 
-    // 4. Score every candidate B given (seedSong A, current TimeBucket t)
+    // 4. Score every candidate B given (seedSong A, current TimeBucket t) without faulting extra relationships
     var scored: [(song: Song, score: Double)] = []
     scored.reserveCapacity(candidateMap.count)
 
     for candidate in candidateMap.values {
-      let cArtistKey = candidate.artist?.id ?? candidate.creatorName
-      let cGenre = (candidate.genre?.name ?? candidate.album?.genre?.name ?? "")
+      let songProf = snap.songProfiles[candidate.id]
+      let cArtistKey = songProf?.artistID.isEmpty == false
+        ? (songProf?.artistID ?? "")
+        : (candidate.artist?.id ?? candidate.creatorName)
+      let cGenre = (songProf?.genreName ?? "")
         .trimmingCharacters(in: .whitespacesAndNewlines)
 
       let songEdge = snap.songTransitions["\(seedSong.id)->\(candidate.id)"]
@@ -1277,7 +1284,6 @@ final class ListeningIntelligenceStore {
       let genreEdge = (!seedGenre.isEmpty && !cGenre.isEmpty)
         ? snap.genreTransitions["\(seedGenre)->\(cGenre)"]
         : nil
-      let songProf = snap.songProfiles[candidate.id]
       let artistProf = !cArtistKey.isEmpty ? snap.artistProfiles[cArtistKey] : nil
 
       let rSongGivenA = songEdge?.smoothedNextRetention(priorMean: prior) ?? prior
@@ -1381,12 +1387,25 @@ final class ListeningIntelligenceStore {
     return df
   }()
 
-  private func loadFromDisk() {
+  private func loadFromDiskAsync() {
     let url = Self.storageURL
-    guard let data = try? Data(contentsOf: url),
-          let decoded = try? JSONDecoder().decode(IntelligenceDatabase.self, from: data)
-    else { return }
-    database = decoded
+    Task.detached(priority: .utility) {
+      guard let data = try? Data(contentsOf: url),
+            let decoded = try? JSONDecoder().decode(IntelligenceDatabase.self, from: data)
+      else { return }
+      await MainActor.run {
+        let store = ListeningIntelligenceStore.shared
+        // Merge if any session already wrote before async load completed
+        if store.database.accounts.isEmpty {
+          store.database = decoded
+        } else {
+          for (ident, diskSnap) in decoded.accounts where store.database.accounts[ident] == nil {
+            store.database.accounts[ident] = diskSnap
+          }
+        }
+        store.revision &+= 1
+      }
+    }
   }
 
   private func scheduleSave(immediate: Bool) {

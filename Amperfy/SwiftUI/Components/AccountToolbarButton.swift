@@ -181,7 +181,7 @@ struct AccountSwitcherSheet: View {
             path.append(AccountRoute.listeningIntelligence)
           } label: {
             HStack {
-              Label("Listening Intelligence", systemImage: "waveform.path.ecg")
+              Label("Listening Activity", systemImage: "waveform.path.ecg")
                 .foregroundStyle(.primary)
               Spacer()
               let totalSeconds = ListeningIntelligenceStore.shared.snapshot().totalListenedSeconds

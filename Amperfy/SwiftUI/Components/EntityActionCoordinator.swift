@@ -34,6 +34,7 @@ enum EntityActionCoordinator {
     customContext: PlayContext? = nil,
     playerState: PlayerState
   ) {
+    playerState.setDeferredQueueFiller(nil)
     if let customContext {
       playerState.play(context: customContext)
     } else {
@@ -43,56 +44,44 @@ enum EntityActionCoordinator {
          let song = playables.first?.asSong,
          AmperKit.shared.storage.settings.user.isAutoplayEnabled {
         let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
-        switch mode {
-        case .smartAffinity:
-          let initial = ListeningIntelligenceStore.shared.selectSmartContinuation(after: song, count: 3)
-          var firstBatch: [AbstractPlayable] = [song]
-          firstBatch.append(contentsOf: initial)
-          playerState.play(context: PlayContext(name: "Smart Affinity", playables: firstBatch))
-          Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard playerState.currentlyPlaying?.asSong == song else { return }
-            let initialIDs = Set(firstBatch.map(\.id))
-            let more = ListeningIntelligenceStore.shared.selectSmartContinuation(after: song, count: 35)
-              .filter { !initialIDs.contains($0.id) }
-            guard !more.isEmpty else { return }
-            playerState.player.appendContextQueue(playables: more)
-            playerState.syncQueues()
+        let contextTitle: String = {
+          switch mode {
+          case .smartAffinity: return "Smart Shuffle"
+          case .wholeLibrary: return "Library Shuffle"
+          case .relatedSongs: return container.name
           }
-        case .wholeLibrary:
-          let initial = randomLibrarySongs(excluding: song, count: 3)
-          var firstBatch: [AbstractPlayable] = [song]
-          firstBatch.append(contentsOf: initial)
-          playerState.play(context: PlayContext(name: "Library Shuffle", playables: firstBatch))
-          Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard playerState.currentlyPlaying?.asSong == song else { return }
-            let more = randomLibrarySongs(excluding: song, count: 35)
-            guard !more.isEmpty else { return }
-            playerState.player.appendContextQueue(playables: more)
-            playerState.syncQueues()
-          }
-        case .relatedSongs:
-          playerState.play(context: PlayContext(containable: container, playables: playables))
-          Task { @MainActor in
-            await appendNonstopContinuation(for: song, mode: .relatedSongs, playerState: playerState)
-          }
+        }()
+        // Start the tapped song immediately on frame 0 (zero pre-play database scan)
+        playerState.play(context: PlayContext(name: contextTitle, playables: [song]))
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(420))
+          guard playerState.currentlyPlaying?.asSong == song else { return }
+          await appendNonstopContinuation(for: song, mode: mode, playerState: playerState)
         }
-      } else if playables.count > 6 {
+      } else if playables.count > 4 {
         let initialBatchSize = 4
+        let windowSize = 32
         let firstBatch = Array(playables.prefix(initialBatchSize))
-        let remaining = Array(
-          playables.dropFirst(initialBatchSize)
-            .prefix(playerState.player.maxSongsToAddOnce - initialBatchSize)
-        )
         let seed = firstBatch.first
         playerState.play(context: PlayContext(name: container.name, playables: firstBatch))
-        if !remaining.isEmpty {
-          Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(250))
-            guard playerState.currentlyPlaying == seed else { return }
-            playerState.player.appendContextQueue(playables: remaining)
-            playerState.syncQueues()
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(350))
+          guard playerState.currentlyPlaying == seed else { return }
+          let secondEnd = min(windowSize, playables.count)
+          let nextChunk = Array(playables[initialBatchSize..<secondEnd])
+          if !nextChunk.isEmpty {
+            playerState.player.appendContextQueue(playables: nextChunk)
+            playerState.scheduleQueueSync()
+          }
+          var cursor = secondEnd
+          if cursor < playables.count {
+            playerState.setDeferredQueueFiller {
+              guard cursor < playables.count else { return [] }
+              let end = min(cursor + 24, playables.count)
+              let slice = Array(playables[cursor..<end])
+              cursor = end
+              return slice
+            }
           }
         }
       } else {
@@ -102,22 +91,17 @@ enum EntityActionCoordinator {
     vibrate(.light)
   }
 
-  static func randomLibrarySongs(excluding excludedSong: Song?, count: Int = 50) -> [Song] {
+  static func randomLibrarySongs(excluding excludedSong: Song?, count: Int = 24) -> [Song] {
     guard let account = excludedSong?.account
       ?? AmperKit.shared.storage.settings.accounts.active.map({
         AmperKit.shared.storage.main.library.getAccount(info: $0)
       })
     else { return [] }
-    let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
-    let candidates = AmperKit.shared.storage.main.library.getRandomSongs(
-      for: account,
-      count: count + 5,
-      onlyCached: isOffline
+    return SongsLibraryPreloader.shared.sampleRandomSongs(
+      account: account,
+      excluding: excludedSong,
+      count: count
     )
-    let filtered = candidates.filter { candidate in
-      candidate != excludedSong && candidate.isAvailableToUser() && (!isOffline || candidate.isCached)
-    }
-    return Array(filtered.prefix(count))
   }
 
   static func appendNonstopContinuation(
@@ -131,23 +115,23 @@ enum EntityActionCoordinator {
     if mode == .smartAffinity {
       songsToAppend = ListeningIntelligenceStore.shared.selectSmartContinuation(
         after: seedSong,
-        count: 35
+        count: 24
       )
     } else if mode == .relatedSongs, !isOffline, let account = seedSong.account {
       if let similar = try? await AmperKit.shared.getMeta(account.info).librarySyncer
-        .requestSimilarSongs(song: seedSong, count: 40) {
+        .requestSimilarSongs(song: seedSong, count: 25) {
         songsToAppend = similar.filter { $0 != seedSong && $0.isAvailableToUser() }
       }
     }
 
     if songsToAppend.isEmpty {
-      songsToAppend = randomLibrarySongs(excluding: seedSong, count: 50)
+      songsToAppend = randomLibrarySongs(excluding: seedSong, count: 24)
     }
 
     guard !songsToAppend.isEmpty else { return }
     guard playerState.currentlyPlaying?.asSong == seedSong else { return }
     playerState.player.appendContextQueue(playables: songsToAppend)
-    playerState.syncQueues()
+    playerState.scheduleQueueSync()
   }
 
   static func playShuffled(
@@ -155,6 +139,7 @@ enum EntityActionCoordinator {
     customContext: PlayContext? = nil,
     playerState: PlayerState
   ) {
+    playerState.setDeferredQueueFiller(nil)
     if let customContext {
       playerState.playShuffled(context: customContext)
       vibrate(.light)
@@ -165,23 +150,30 @@ enum EntityActionCoordinator {
     guard !sourcePlayables.isEmpty else { return }
 
     let initialBatchSize = 4
+    let windowSize = 32
     if sourcePlayables.count > initialBatchSize {
-      // Fast in-memory shuffle + instant playback of first 4 items, deferring the rest
-      // so CoreData doesn't block the main thread inserting & duplicating hundreds of queue rows.
       let shuffled = sourcePlayables.shuffled()
       let firstBatch = Array(shuffled.prefix(initialBatchSize))
-      let remaining = Array(
-        shuffled.dropFirst(initialBatchSize)
-          .prefix(playerState.player.maxSongsToAddOnce - initialBatchSize)
-      )
       let seed = firstBatch.first
       playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
-      if !remaining.isEmpty {
-        Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(250))
-          guard playerState.currentlyPlaying == seed else { return }
-          playerState.player.appendContextQueue(playables: remaining)
-          playerState.syncQueues()
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(350))
+        guard playerState.currentlyPlaying == seed else { return }
+        let secondEnd = min(windowSize, shuffled.count)
+        let nextChunk = Array(shuffled[initialBatchSize..<secondEnd])
+        if !nextChunk.isEmpty {
+          playerState.player.appendContextQueue(playables: nextChunk)
+          playerState.scheduleQueueSync()
+        }
+        var cursor = secondEnd
+        if cursor < shuffled.count {
+          playerState.setDeferredQueueFiller {
+            guard cursor < shuffled.count else { return [] }
+            let end = min(cursor + 24, shuffled.count)
+            let slice = Array(shuffled[cursor..<end])
+            cursor = end
+            return slice
+          }
         }
       }
     } else {

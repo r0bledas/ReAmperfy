@@ -63,7 +63,7 @@ enum NavigationTarget: String, CaseIterable, @MainActor Identifiable {
   var displayName: String {
     switch self {
     case .general: "General"
-    case .listeningIntelligence: "Listening Intelligence"
+    case .listeningIntelligence: "Listening Activity"
     case .displayAndInteraction: "Display & Interaction"
     case .account: "Account"
     case .library: "Library"
