@@ -23,6 +23,7 @@ import SwiftUI
 @MainActor
 enum NavigationTarget: String, CaseIterable, @MainActor Identifiable {
   case general
+  case listeningIntelligence
   case account
   case displayAndInteraction
   case library
@@ -42,6 +43,7 @@ enum NavigationTarget: String, CaseIterable, @MainActor Identifiable {
   func view() -> any View {
     switch self {
     case .general: SettingsView()
+    case .listeningIntelligence: ListeningIntelligenceView()
     case .displayAndInteraction: DisplaySettingsView()
     case .account: AccountSettingsView()
     case .library: LibrarySettingsView()
@@ -61,6 +63,7 @@ enum NavigationTarget: String, CaseIterable, @MainActor Identifiable {
   var displayName: String {
     switch self {
     case .general: "General"
+    case .listeningIntelligence: "Listening Intelligence"
     case .displayAndInteraction: "Display & Interaction"
     case .account: "Account"
     case .library: "Library"
@@ -81,6 +84,7 @@ enum NavigationTarget: String, CaseIterable, @MainActor Identifiable {
   var icon: UIImage {
     switch self {
     case .general: .settings
+    case .listeningIntelligence: UIImage(systemName: "waveform.path.ecg") ?? .equalizer
     case .displayAndInteraction: .display
     case .account: .userPerson
     case .library: .musicLibrary
@@ -100,6 +104,7 @@ enum NavigationTarget: String, CaseIterable, @MainActor Identifiable {
   var systemImage: String {
     switch self {
     case .general: "gear"
+    case .listeningIntelligence: "waveform.path.ecg"
     case .displayAndInteraction: "display"
     case .account: "person.fill"
     case .library: "music.note.house"

@@ -44,6 +44,21 @@ enum EntityActionCoordinator {
          AmperKit.shared.storage.settings.user.isAutoplayEnabled {
         let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
         switch mode {
+        case .smartAffinity:
+          let initial = ListeningIntelligenceStore.shared.selectSmartContinuation(after: song, count: 3)
+          var firstBatch: [AbstractPlayable] = [song]
+          firstBatch.append(contentsOf: initial)
+          playerState.play(context: PlayContext(name: "Smart Affinity", playables: firstBatch))
+          Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard playerState.currentlyPlaying?.asSong == song else { return }
+            let initialIDs = Set(firstBatch.map(\.id))
+            let more = ListeningIntelligenceStore.shared.selectSmartContinuation(after: song, count: 35)
+              .filter { !initialIDs.contains($0.id) }
+            guard !more.isEmpty else { return }
+            playerState.player.appendContextQueue(playables: more)
+            playerState.syncQueues()
+          }
         case .wholeLibrary:
           let initial = randomLibrarySongs(excluding: song, count: 3)
           var firstBatch: [AbstractPlayable] = [song]
@@ -113,7 +128,12 @@ enum EntityActionCoordinator {
     let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
     var songsToAppend: [Song] = []
 
-    if mode == .relatedSongs, !isOffline, let account = seedSong.account {
+    if mode == .smartAffinity {
+      songsToAppend = ListeningIntelligenceStore.shared.selectSmartContinuation(
+        after: seedSong,
+        count: 35
+      )
+    } else if mode == .relatedSongs, !isOffline, let account = seedSong.account {
       if let similar = try? await AmperKit.shared.getMeta(account.info).librarySyncer
         .requestSimilarSongs(song: seedSong, count: 40) {
         songsToAppend = similar.filter { $0 != seedSong && $0.isAvailableToUser() }

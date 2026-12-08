@@ -226,6 +226,7 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func playNext() {
+    ListeningIntelligenceStore.shared.markExplicitUserSkip()
     player.playNext()
   }
 
@@ -293,14 +294,19 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func play(context: PlayContext) {
+    ListeningIntelligenceStore.shared.markNextInitiation(.intentionalSelection)
     player.play(context: context)
   }
 
   func playShuffled(context: PlayContext) {
+    ListeningIntelligenceStore.shared.markNextInitiation(.shuffleFlow)
     player.playShuffled(context: context)
   }
 
   func play(playerIndex: PlayerIndex) {
+    ListeningIntelligenceStore.shared.markNextInitiation(
+      playerIndex.queueType == .user ? .userQueued : .intentionalSelection
+    )
     player.play(playerIndex: playerIndex)
   }
 
@@ -342,6 +348,9 @@ final class PlayerState: NSObject, MusicPlayable {
         syncer: AmperKit.shared.getMeta(account.info).librarySyncer
       )
       isFavorite = playable.isFavorite
+      if isFavorite {
+        ListeningIntelligenceStore.shared.markFavoritedDuringCurrentPlay()
+      }
       AppThemeState.shared?.notifyEntityMutation()
       Haptics.light.vibrate(isHapticsEnabled: AmperKit.shared.storage.settings.user.isHapticsEnabled)
     } catch {
@@ -374,12 +383,26 @@ final class PlayerState: NSObject, MusicPlayable {
   func didStartPlayingFromBeginning() {
     syncAll()
     syncQueues()
+    ListeningIntelligenceStore.shared.handleTrackStarted(
+      playable: currentlyPlaying,
+      elapsedTime: elapsedTime,
+      duration: duration,
+      isShuffle: isShuffle,
+      isFromBeginning: true
+    )
     schedulePostStartWork()
   }
 
   func didStartPlaying() {
     syncAll()
     syncQueues()
+    ListeningIntelligenceStore.shared.handleTrackStarted(
+      playable: currentlyPlaying,
+      elapsedTime: elapsedTime,
+      duration: duration,
+      isShuffle: isShuffle,
+      isFromBeginning: false
+    )
     schedulePostStartWork()
   }
 
@@ -432,8 +455,8 @@ final class PlayerState: NSObject, MusicPlayable {
     let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
     let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
     // When online in relatedSongs mode, AmperfyKit's built-in Instant Mix handles end-of-queue;
-    // in wholeLibrary mode (or offline fallback), we proactively append shuffled library tracks.
-    guard mode == .wholeLibrary || isOffline else { return }
+    // in smartAffinity / wholeLibrary mode (or offline fallback), we proactively append tracks.
+    guard mode == .smartAffinity || mode == .wholeLibrary || isOffline else { return }
 
     isAppendingNonstop = true
     Task { @MainActor in
@@ -451,6 +474,7 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func didStopPlaying() {
+    ListeningIntelligenceStore.shared.handlePlaybackStopped()
     syncAll()
     syncQueues()
   }
@@ -458,6 +482,11 @@ final class PlayerState: NSObject, MusicPlayable {
   func didElapsedTimeChange() {
     elapsedTime = player.elapsedTime
     duration = player.duration
+    ListeningIntelligenceStore.shared.handleElapsedTimeTick(
+      elapsedTime: elapsedTime,
+      duration: duration,
+      playbackRate: playbackRate.asDouble
+    )
   }
 
   func didLyricsTimeChange(time: CMTime) {

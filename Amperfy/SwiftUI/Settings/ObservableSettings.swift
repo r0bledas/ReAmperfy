@@ -23,6 +23,7 @@ import AmperfyKit
 import SwiftUI
 
 enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
+  case smartAffinity
   case relatedSongs
   case wholeLibrary
 
@@ -30,6 +31,7 @@ enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
 
   var title: String {
     switch self {
+    case .smartAffinity: "Smart Affinity"
     case .relatedSongs: "Related Songs"
     case .wholeLibrary: "Whole Library"
     }
@@ -37,8 +39,12 @@ enum NonstopPlaybackMode: String, CaseIterable, Identifiable, Sendable {
 
   var subtitle: String {
     switch self {
-    case .relatedSongs: "Queue similar tracks when a song or queue ends."
-    case .wholeLibrary: "Shuffle songs from your entire library nonstop."
+    case .smartAffinity:
+      "Queues songs you're likeliest to keep playing based on your on-device retention and transition patterns."
+    case .relatedSongs:
+      "Queue similar tracks when a song or queue ends."
+    case .wholeLibrary:
+      "Shuffle songs from your entire library nonstop."
     }
   }
 }
@@ -258,4 +264,6 @@ final class Settings: ObservableObject {
   var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .accent
   @Published
   var miniPlayerProgressCustomColor: Color = .blue
+  @Published
+  var isListeningIntelligenceEnabled = true
 }

@@ -74,6 +74,7 @@ final class AppThemeState {
   var playHistoryPolicy = PlayHistoryRetentionPolicy()
   var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .accent
   var miniPlayerProgressCustomColor: Color = .blue
+  var isListeningIntelligenceEnabled = true
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
@@ -131,6 +132,9 @@ final class AppThemeState {
     playHistoryPolicy = AppSettingsBridge.loadPlayHistoryPolicy()
     miniPlayerProgressColorMode = AppSettingsBridge.loadProgressColorMode()
     miniPlayerProgressCustomColor = AppSettingsBridge.loadProgressCustomColor()
+    isListeningIntelligenceEnabled = UserDefaults.standard.object(
+      forKey: AppSettingsBridge.listeningIntelligenceEnabledKey
+    ) as? Bool ?? true
     isAutoplayEnabled = user.isAutoplayEnabled
     if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
@@ -166,6 +170,7 @@ final class AppSettingsBridge: NSObject {
   static let playHistoryPolicyKey = "reamperfy.playHistoryPolicy"
   static let progressColorModeKey = "reamperfy.progressColorMode"
   static let progressCustomColorKey = "reamperfy.progressCustomColorRGBA"
+  static let listeningIntelligenceEnabledKey = "reamperfy.listeningIntelligenceEnabled"
 
   static func loadProgressColorMode() -> MiniPlayerProgressColorMode {
     guard let raw = UserDefaults.standard.string(forKey: progressColorModeKey),
@@ -279,6 +284,22 @@ final class AppSettingsBridge: NSObject {
       name: .downloadFinishedSuccess,
       object: nil
     )
+
+    NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+      .sink { _ in
+        Task { @MainActor in
+          ListeningIntelligenceStore.shared.flushOnAppBackground()
+        }
+      }
+      .store(in: &cancellables)
+
+    NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)
+      .sink { _ in
+        Task { @MainActor in
+          ListeningIntelligenceStore.shared.flushOnAppBackground()
+        }
+      }
+      .store(in: &cancellables)
 
     settings.$isOfflineMode
       .dropFirst()
@@ -721,6 +742,15 @@ final class AppSettingsBridge: NSObject {
         themeState.miniPlayerProgressCustomColor = newValue
       }
       .store(in: &cancellables)
+
+    settings.$isListeningIntelligenceEnabled
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.listeningIntelligenceEnabledKey)
+        themeState.isListeningIntelligenceEnabled = newValue
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -770,6 +800,9 @@ final class AppSettingsBridge: NSObject {
     settings.playHistoryPolicy = Self.loadPlayHistoryPolicy()
     settings.miniPlayerProgressColorMode = Self.loadProgressColorMode()
     settings.miniPlayerProgressCustomColor = Self.loadProgressCustomColor()
+    settings.isListeningIntelligenceEnabled = UserDefaults.standard.object(
+      forKey: Self.listeningIntelligenceEnabledKey
+    ) as? Bool ?? true
     if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
       settings.nonstopPlaybackMode = mode

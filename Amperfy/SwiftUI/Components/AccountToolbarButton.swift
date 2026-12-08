@@ -71,6 +71,7 @@ struct SyncLibraryToolbarButton: View {
 
 struct AccountSwitcherSheet: View {
   private enum AccountRoute: Hashable {
+    case listeningIntelligence
     case settings
   }
 
@@ -172,6 +173,29 @@ struct AccountSwitcherSheet: View {
         }
 
         Section {
+          Button {
+            AppHaptics.tap()
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
+              selectedDetent = .large
+            }
+            path.append(AccountRoute.listeningIntelligence)
+          } label: {
+            HStack {
+              Label("Listening Intelligence", systemImage: "waveform.path.ecg")
+                .foregroundStyle(.primary)
+              Spacer()
+              let totalSeconds = ListeningIntelligenceStore.shared.snapshot().totalListenedSeconds
+              if totalSeconds > 0 {
+                Text(ListeningIntelligenceStore.formatListeningDuration(totalSeconds))
+                  .font(.subheadline.monospacedDigit())
+                  .foregroundStyle(.secondary)
+              }
+              Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+            }
+          }
+
           #if targetEnvironment(macCatalyst)
             Button {
               dismiss()
@@ -181,6 +205,7 @@ struct AccountSwitcherSheet: View {
             }
           #else
             Button {
+              AppHaptics.tap()
               withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) {
                 selectedDetent = .large
               }
@@ -202,6 +227,8 @@ struct AccountSwitcherSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .navigationDestination(for: AccountRoute.self) { route in
         switch route {
+        case .listeningIntelligence:
+          ListeningIntelligenceView()
         case .settings:
           SettingsView(onDismiss: { dismiss() }, embedInNavigationStack: false)
         }

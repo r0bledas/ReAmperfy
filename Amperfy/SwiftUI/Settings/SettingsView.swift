@@ -96,6 +96,7 @@ struct SettingsView: View {
 
         #if !targetEnvironment(macCatalyst) // ok
           SettingsSection {
+            navigationLink(.listeningIntelligence)
             navigationLink(.account)
             navigationLink(.displayAndInteraction)
             navigationLink(.library)
