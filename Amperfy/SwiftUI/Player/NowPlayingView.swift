@@ -293,7 +293,10 @@ struct NowPlayingView: View {
 
   private var headerContextTitle: String? {
     let trimmed = playerState.contextName.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, trimmed != playerState.displayTitle else { return nil }
+    guard !trimmed.isEmpty,
+          trimmed != playerState.displayTitle,
+          !trimmed.localizedCaseInsensitiveContains("context")
+    else { return nil }
     return trimmed
   }
 
