@@ -2926,6 +2926,7 @@
 				DEVELOPMENT_TEAM = B59DS54BDQ;
 				INFOPLIST_FILE = Amperfy/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ReAmperfy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -2968,6 +2969,7 @@
 				DEVELOPMENT_TEAM = B59DS54BDQ;
 				INFOPLIST_FILE = Amperfy/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = ReAmperfy;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
