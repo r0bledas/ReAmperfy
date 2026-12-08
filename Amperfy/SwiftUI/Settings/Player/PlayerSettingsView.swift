@@ -119,6 +119,16 @@ struct PlayerSettingsView: View {
         SettingsSection(
           content: {
             SettingsCheckBoxRow(
+              title: "Smart Shuffle",
+              isOn: $settings.isSmartShuffleEnabled
+            )
+          },
+          footer: "When enabled, tapping the Shuffle button a second time in the queue activates Smart Shuffle."
+        )
+
+        SettingsSection(
+          content: {
+            SettingsCheckBoxRow(
               title: "Nonstop Playback",
               isOn: $settings.isAutoplayEnabled
             )

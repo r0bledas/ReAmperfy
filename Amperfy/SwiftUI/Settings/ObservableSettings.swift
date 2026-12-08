@@ -266,4 +266,6 @@ final class Settings: ObservableObject {
   var miniPlayerProgressCustomColor: Color = .blue
   @Published
   var isListeningIntelligenceEnabled = true
+  @Published
+  var isSmartShuffleEnabled = true
 }

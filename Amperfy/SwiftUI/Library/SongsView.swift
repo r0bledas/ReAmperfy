@@ -297,15 +297,16 @@ struct SongsView: View {
       var indices = Array(all.indices)
       indices.shuffle()
       let firstBatch = indices.prefix(initialBatchSize).map { Song(managedObject: all[$0]) }
-      guard let seedSong = firstBatch.first else { return }
+      guard !firstBatch.isEmpty else { return }
       let remainingIndices = Array(indices.dropFirst(initialBatchSize))
 
       playerState.setDeferredQueueFiller(nil)
-      playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
+      playerState.playShuffled(context: PlayContext(name: contextName, playables: firstBatch))
+      let activeSeed = playerState.currentlyPlaying?.asSong
       if !remainingIndices.isEmpty {
         Task { @MainActor in
           try? await Task.sleep(for: .milliseconds(350))
-          guard playerState.currentlyPlaying?.asSong == seedSong else { return }
+          guard playerState.currentlyPlaying?.asSong == activeSeed else { return }
           let nextChunk = remainingIndices.prefix(windowSize - initialBatchSize).map { Song(managedObject: all[$0]) }
           if !nextChunk.isEmpty {
             playerState.player.appendContextQueue(playables: nextChunk)

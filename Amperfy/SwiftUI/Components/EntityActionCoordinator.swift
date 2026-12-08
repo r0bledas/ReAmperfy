@@ -154,11 +154,11 @@ enum EntityActionCoordinator {
     if sourcePlayables.count > initialBatchSize {
       let shuffled = sourcePlayables.shuffled()
       let firstBatch = Array(shuffled.prefix(initialBatchSize))
-      let seed = firstBatch.first
-      playerState.play(context: PlayContext(name: contextName, playables: firstBatch))
+      playerState.playShuffled(context: PlayContext(name: contextName, playables: firstBatch))
+      let activeSeed = playerState.currentlyPlaying
       Task { @MainActor in
         try? await Task.sleep(for: .milliseconds(350))
-        guard playerState.currentlyPlaying == seed else { return }
+        guard playerState.currentlyPlaying == activeSeed else { return }
         let secondEnd = min(windowSize, shuffled.count)
         let nextChunk = Array(shuffled[initialBatchSize..<secondEnd])
         if !nextChunk.isEmpty {
@@ -178,7 +178,7 @@ enum EntityActionCoordinator {
       }
     } else {
       let shuffled = sourcePlayables.shuffled()
-      playerState.play(context: PlayContext(name: contextName, playables: shuffled))
+      playerState.playShuffled(context: PlayContext(name: contextName, playables: shuffled))
     }
     vibrate(.light)
   }

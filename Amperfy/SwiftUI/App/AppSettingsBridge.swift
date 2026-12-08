@@ -75,6 +75,7 @@ final class AppThemeState {
   var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .accent
   var miniPlayerProgressCustomColor: Color = .blue
   var isListeningIntelligenceEnabled = true
+  var isSmartShuffleEnabled = true
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
@@ -135,6 +136,9 @@ final class AppThemeState {
     isListeningIntelligenceEnabled = UserDefaults.standard.object(
       forKey: AppSettingsBridge.listeningIntelligenceEnabledKey
     ) as? Bool ?? true
+    isSmartShuffleEnabled = UserDefaults.standard.object(
+      forKey: AppSettingsBridge.smartShuffleEnabledKey
+    ) as? Bool ?? true
     isAutoplayEnabled = user.isAutoplayEnabled
     if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
@@ -171,6 +175,7 @@ final class AppSettingsBridge: NSObject {
   static let progressColorModeKey = "reamperfy.progressColorMode"
   static let progressCustomColorKey = "reamperfy.progressCustomColorRGBA"
   static let listeningIntelligenceEnabledKey = "reamperfy.listeningIntelligenceEnabled"
+  static let smartShuffleEnabledKey = "reamperfy.smartShuffleEnabled"
 
   static func loadProgressColorMode() -> MiniPlayerProgressColorMode {
     guard let raw = UserDefaults.standard.string(forKey: progressColorModeKey),
@@ -751,6 +756,18 @@ final class AppSettingsBridge: NSObject {
         themeState.isListeningIntelligenceEnabled = newValue
       }
       .store(in: &cancellables)
+
+    settings.$isSmartShuffleEnabled
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue, forKey: Self.smartShuffleEnabledKey)
+        themeState.isSmartShuffleEnabled = newValue
+        if !newValue {
+          AppDelegate.mainSceneDelegate?.coordinator?.playerState.disableSmartShuffleIfNeeded()
+        }
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -802,6 +819,9 @@ final class AppSettingsBridge: NSObject {
     settings.miniPlayerProgressCustomColor = Self.loadProgressCustomColor()
     settings.isListeningIntelligenceEnabled = UserDefaults.standard.object(
       forKey: Self.listeningIntelligenceEnabledKey
+    ) as? Bool ?? true
+    settings.isSmartShuffleEnabled = UserDefaults.standard.object(
+      forKey: Self.smartShuffleEnabledKey
     ) as? Bool ?? true
     if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {

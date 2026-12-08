@@ -751,8 +751,10 @@ struct NowPlayingView: View {
               playerState.toggleShuffle()
             } label: {
               Label(
-                playerState.isShuffle ? "Shuffle: On" : "Shuffle: Off",
-                systemImage: "shuffle"
+                playerState.isSmartShuffleActive
+                  ? "Smart Shuffle: On"
+                  : (playerState.isShuffle ? "Shuffle: On" : "Shuffle: Off"),
+                systemImage: playerState.isSmartShuffleActive ? "sparkles" : "shuffle"
               )
             }
           }

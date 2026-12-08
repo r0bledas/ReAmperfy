@@ -26,6 +26,7 @@ final class PlayerState: NSObject, MusicPlayable {
   private(set) var elapsedTime: Double = 0
   private(set) var duration: Double = 0
   private(set) var isShuffle = false
+  private(set) var isSmartShuffleActive = false
   private(set) var repeatMode: RepeatMode = .off
   private(set) var playbackRate: PlaybackRate = .one
   private(set) var playerMode: PlayerMode = .music
@@ -47,6 +48,8 @@ final class PlayerState: NSObject, MusicPlayable {
   private var isAppendingNonstop = false
   private var queueSyncTask: Task<Void, Never>?
   private var postStartTask: Task<Void, Never>?
+  private var smartShuffleTask: Task<Void, Never>?
+  private var smartInjectedSongIDs = Set<String>()
   private var pendingIsFromBeginning = false
   private var deferredQueueFiller: (() -> [AbstractPlayable])?
   var isLyricsActive = false {
@@ -72,6 +75,9 @@ final class PlayerState: NSObject, MusicPlayable {
     elapsedTime = player.elapsedTime
     duration = player.duration
     isShuffle = player.isShuffle
+    if !isShuffle {
+      isSmartShuffleActive = false
+    }
     repeatMode = player.repeatMode
     playbackRate = player.playbackRate
     playerMode = player.playerMode
@@ -274,9 +280,118 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func toggleShuffle() {
-    player.toggleShuffle()
-    isShuffle = player.isShuffle
-    syncQueues()
+    let smartAllowed = AppThemeState.shared?.isSmartShuffleEnabled ?? true
+    if !isShuffle {
+      // Tap 1: Off -> Legacy Shuffle
+      isSmartShuffleActive = false
+      player.toggleShuffle()
+      isShuffle = player.isShuffle
+      scheduleQueueSync()
+    } else if !isSmartShuffleActive && smartAllowed {
+      // Tap 2: Legacy Shuffle -> Smart Shuffle (only when Smart Shuffle toggle is enabled)
+      isSmartShuffleActive = true
+      scheduleSmartShuffleEnhancement()
+    } else {
+      // Tap 3 (or Tap 2 when Smart Shuffle toggle is disabled): -> Off
+      smartShuffleTask?.cancel()
+      removeSmartInjectedTracks()
+      isSmartShuffleActive = false
+      if player.isShuffle {
+        player.toggleShuffle()
+      }
+      isShuffle = player.isShuffle
+      scheduleQueueSync()
+    }
+  }
+
+  func disableSmartShuffleIfNeeded() {
+    guard isSmartShuffleActive else { return }
+    smartShuffleTask?.cancel()
+    removeSmartInjectedTracks()
+    isSmartShuffleActive = false
+    scheduleQueueSync()
+  }
+
+  private func scheduleSmartShuffleEnhancement() {
+    smartShuffleTask?.cancel()
+    smartShuffleTask = Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(80))
+      guard !Task.isCancelled, self.isSmartShuffleActive, self.isShuffle else { return }
+      let seedSong = self.currentlyPlaying?.asSong
+      let store = ListeningIntelligenceStore.shared
+
+      // 1. Bubble the top 3 highest-affinity upcoming songs to the front of the shuffled queue
+      let currentNext = self.player.getAllNextQueueItems()
+      let windowCount = min(currentNext.count, 16)
+      if windowCount >= 3 {
+        var rankedIndices: [(index: Int, score: Double)] = []
+        rankedIndices.reserveCapacity(windowCount)
+        for idx in 0..<windowCount {
+          if let song = currentNext[idx].asSong {
+            rankedIndices.append((idx, store.candidateAffinityScore(for: song, after: seedSong)))
+          }
+        }
+        rankedIndices.sort { $0.score > $1.score }
+        let topPicks = Array(rankedIndices.prefix(3))
+        // Move top picks into slots 0, 1, 2 adjusting indices for preceding moves
+        var pickedOriginal: [Int] = []
+        for (targetSlot, pick) in topPicks.enumerated() {
+          var currentIdx = pick.index
+          for earlier in pickedOriginal where earlier > pick.index {
+            currentIdx += 1
+          }
+          if currentIdx != targetSlot, currentIdx < windowCount {
+            self.player.movePlayable(
+              from: PlayerIndex(queueType: .next, index: currentIdx),
+              to: PlayerIndex(queueType: .next, index: targetSlot)
+            )
+          }
+          pickedOriginal.append(pick.index)
+        }
+      }
+
+      // 2. Weave in up to 4 smart-recommended library songs if not already queued
+      if let seedSong {
+        let existingIDs = Set(self.player.getAllNextQueueItems().map(\.id))
+          .union(self.player.getAllUserQueueItems().map(\.id))
+        let recs = store.selectSmartContinuation(after: seedSong, count: 8)
+          .filter { !existingIDs.contains($0.id) }
+          .prefix(4)
+        if !recs.isEmpty {
+          let recArray = Array(recs)
+          for rec in recArray {
+            self.smartInjectedSongIDs.insert(rec.id)
+          }
+          self.player.appendContextQueue(playables: recArray)
+          // Interleave recommendations near positions 2, 5, 8, 11 of upcoming queue
+          let updatedNext = self.player.getAllNextQueueItems()
+          let targetSlots = [2, 5, 8, 11]
+          for (offset, rec) in recArray.enumerated() where offset < targetSlots.count {
+            let latest = self.player.getAllNextQueueItems()
+            if let fromIdx = latest.lastIndex(where: { $0.id == rec.id }) {
+              let destIdx = min(targetSlots[offset], max(latest.count - 1, 0))
+              if fromIdx != destIdx {
+                self.player.movePlayable(
+                  from: PlayerIndex(queueType: .next, index: fromIdx),
+                  to: PlayerIndex(queueType: .next, index: destIdx)
+                )
+              }
+            }
+          }
+          _ = updatedNext
+        }
+      }
+      self.scheduleQueueSync()
+    }
+  }
+
+  private func removeSmartInjectedTracks() {
+    guard !smartInjectedSongIDs.isEmpty else { return }
+    let items = player.getAllNextQueueItems()
+    for idx in items.indices.reversed() where smartInjectedSongIDs.contains(items[idx].id) {
+      player.removePlayable(at: PlayerIndex(queueType: .next, index: idx))
+    }
+    smartInjectedSongIDs.removeAll()
   }
 
   func cycleRepeatMode() {
@@ -317,11 +432,17 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   func play(context: PlayContext) {
+    smartShuffleTask?.cancel()
+    isSmartShuffleActive = false
+    smartInjectedSongIDs.removeAll()
     ListeningIntelligenceStore.shared.markNextInitiation(.intentionalSelection)
     player.play(context: context)
   }
 
   func playShuffled(context: PlayContext) {
+    smartShuffleTask?.cancel()
+    isSmartShuffleActive = false
+    smartInjectedSongIDs.removeAll()
     ListeningIntelligenceStore.shared.markNextInitiation(.shuffleFlow)
     player.playShuffled(context: context)
   }
@@ -479,7 +600,8 @@ final class PlayerState: NSObject, MusicPlayable {
   }
 
   private func ensureNonstopQueueIfNeeded() {
-    guard isAutoplayEnabled,
+    let wantsAutoplay = isAutoplayEnabled || isSmartShuffleActive
+    guard wantsAutoplay,
           playerMode == .music,
           !isLiveRadio,
           nextQueue.isEmpty,
@@ -488,10 +610,10 @@ final class PlayerState: NSObject, MusicPlayable {
           let currentSong = currentlyPlaying?.asSong
     else { return }
 
-    let mode = AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs
+    let mode: NonstopPlaybackMode = isSmartShuffleActive
+      ? .smartAffinity
+      : (AppThemeState.shared?.nonstopPlaybackMode ?? .relatedSongs)
     let isOffline = AmperKit.shared.storage.settings.user.isOfflineMode
-    // When online in relatedSongs mode, AmperfyKit's built-in Instant Mix handles end-of-queue;
-    // in smartAffinity / wholeLibrary mode (or offline fallback), we proactively append tracks.
     guard mode == .smartAffinity || mode == .wholeLibrary || isOffline else { return }
 
     isAppendingNonstop = true
@@ -546,7 +668,10 @@ final class PlayerState: NSObject, MusicPlayable {
 
   func didShuffleChange() {
     isShuffle = player.isShuffle
-    syncQueues()
+    if !isShuffle {
+      isSmartShuffleActive = false
+    }
+    scheduleQueueSync()
   }
 
   func didRepeatChange() {

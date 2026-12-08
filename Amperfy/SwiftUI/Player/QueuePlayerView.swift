@@ -34,14 +34,7 @@ struct QueuePlayerView: View {
       if playerState.playerMode == .music {
         HStack(spacing: 10) {
           if themeState.isPlayerShuffleButtonEnabled {
-            modePillButton(
-              icon: "shuffle",
-              isActive: playerState.isShuffle,
-              accessibilityLabel: playerState.isShuffle ? "Shuffle On" : "Shuffle Off"
-            ) {
-              AppHaptics.tap()
-              playerState.toggleShuffle()
-            }
+            shufflePillButton
           }
 
           modePillButton(
@@ -186,6 +179,49 @@ struct QueuePlayerView: View {
       .listRowSeparator(.hidden)
       .moveDisabled(true)
       .deleteDisabled(true)
+  }
+
+  private var shuffleAccessibilityLabel: String {
+    if playerState.isShuffle && playerState.isSmartShuffleActive {
+      return "Smart Shuffle On"
+    }
+    return playerState.isShuffle ? "Shuffle On" : "Shuffle Off"
+  }
+
+  private var shufflePillButton: some View {
+    let isSmart = playerState.isShuffle && playerState.isSmartShuffleActive
+    let isLegacy = playerState.isShuffle && !playerState.isSmartShuffleActive
+    return Button {
+      AppHaptics.tap()
+      playerState.toggleShuffle()
+    } label: {
+      HStack(spacing: 4) {
+        Image(systemName: "shuffle")
+          .font(.system(size: 18, weight: .semibold))
+        if isSmart {
+          Image(systemName: "sparkles")
+            .font(.system(size: 12, weight: .bold))
+        }
+      }
+      .foregroundStyle((isSmart || isLegacy) ? Color.white : Color.white.opacity(0.72))
+      .frame(maxWidth: .infinity)
+      .frame(height: 40)
+      .background(
+        isSmart
+          ? themeState.accentColor.opacity(0.52)
+          : (isLegacy ? Color.white.opacity(0.28) : Color.white.opacity(0.10)),
+        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+      )
+      .overlay {
+        if isSmart {
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.28), lineWidth: 1)
+        }
+      }
+      .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(shuffleAccessibilityLabel)
   }
 
   private func modePillButton(

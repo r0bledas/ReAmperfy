@@ -1181,7 +1181,59 @@ final class ListeningIntelligenceStore {
     return results
   }
 
-  // MARK: - Smart Affinity Queue Selector ("If This, Then That" Recommendation Engine)
+  // MARK: - Smart Shuffle Queue Selector & Scorer
+
+  /// Fast O(1) in-memory conditional affinity score for ranking already-queued tracks in Smart Shuffle.
+  func candidateAffinityScore(
+    for candidate: Song,
+    after seedSong: Song?
+  ) -> Double {
+    let ident = seedSong?.account?.info.ident ?? candidate.account?.info.ident ?? activeAccountIdent
+    let snap = database.accounts[ident] ?? AccountIntelligenceSnapshot()
+    let prior = snap.overallAverageCompletion
+    let nowBucket = ListeningTimeBucket.from(date: Date())
+
+    let songProf = snap.songProfiles[candidate.id]
+    let cArtistKey = (songProf?.artistID.isEmpty == false)
+      ? (songProf?.artistID ?? "")
+      : (candidate.artist?.id ?? candidate.creatorName)
+
+    var rSong = prior
+    var rArtist = snap.artistProfiles[cArtistKey]?.smoothedRetention(priorMean: prior) ?? prior
+    var penalty: Double = 0
+
+    if let seedSong {
+      if let edge = snap.songTransitions["\(seedSong.id)->\(candidate.id)"] {
+        rSong = edge.smoothedNextRetention(priorMean: prior)
+        if edge.earlySkipRate >= 0.60 { penalty += 0.30 }
+      }
+      let seedArtistKey = seedSong.artist?.id ?? seedSong.creatorName
+      if !seedArtistKey.isEmpty, !cArtistKey.isEmpty,
+         let aEdge = snap.artistTransitions["\(seedArtistKey)->\(cArtistKey)"] {
+        rArtist = aEdge.smoothedNextRetention(priorMean: prior)
+        if aEdge.earlySkipRate >= 0.65 { penalty += 0.18 }
+      }
+    }
+
+    let rTime = songProf?.smoothedRetention(in: nowBucket, priorMean: prior) ?? prior
+    let intrinsic: Double = {
+      guard let songProf else { return prior }
+      let normalizedEMA = min(max((songProf.emaAffinity + 1.0) / 2.25, 0.0), 1.0)
+      if songProf.totalPlays >= 3 && songProf.earlySkipRate >= 0.70 {
+        penalty += 0.25
+      }
+      return 0.55 * songProf.smoothedRetention(priorMean: prior) + 0.45 * normalizedEMA
+    }()
+
+    if recentSessionSongIDs.suffix(15).contains(candidate.id) {
+      penalty += 0.35
+    }
+    if candidate.isFavorite {
+      penalty -= 0.06
+    }
+
+    return 0.34 * rSong + 0.24 * rArtist + 0.20 * rTime + 0.22 * intrinsic - penalty + Double.random(in: -0.04...0.06)
+  }
 
   func selectSmartContinuation(
     after seedSong: Song,

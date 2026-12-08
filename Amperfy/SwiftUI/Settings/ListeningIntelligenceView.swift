@@ -175,7 +175,6 @@ struct ListeningIntelligenceView: View {
 
   private var smartShuffleSection: some View {
     Section {
-      let isSmartActive = settings.isAutoplayEnabled && settings.nonstopPlaybackMode == .smartAffinity
       HStack(spacing: 12) {
         Image(systemName: "sparkles")
           .font(.title3.weight(.semibold))
@@ -186,9 +185,9 @@ struct ListeningIntelligenceView: View {
           Text("Smart Shuffle")
             .font(.subheadline.weight(.semibold))
           Text(
-            isSmartActive
-              ? "Adapting your autoplay queue to your taste."
-              : "Queues songs you're likeliest to enjoy next."
+            settings.isSmartShuffleEnabled
+              ? "Tap Shuffle a second time in the queue to switch to Smart Shuffle."
+              : "Enable to add Smart Shuffle to the queue's Shuffle button."
           )
           .font(.caption)
           .foregroundStyle(Color.secondary)
@@ -196,22 +195,8 @@ struct ListeningIntelligenceView: View {
 
         Spacer(minLength: 8)
 
-        Toggle(
-          "",
-          isOn: Binding(
-            get: { isSmartActive },
-            set: { enabled in
-              AppHaptics.tap()
-              if enabled {
-                settings.nonstopPlaybackMode = .smartAffinity
-                settings.isAutoplayEnabled = true
-              } else {
-                settings.isAutoplayEnabled = false
-              }
-            }
-          )
-        )
-        .labelsHidden()
+        Toggle("", isOn: $settings.isSmartShuffleEnabled)
+          .labelsHidden()
       }
       .padding(.vertical, 2)
     }
