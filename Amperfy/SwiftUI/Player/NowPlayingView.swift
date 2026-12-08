@@ -341,6 +341,7 @@ struct NowPlayingView: View {
       Spacer(minLength: 4)
 
       Button {
+        AppHaptics.tap()
         dismiss()
       } label: {
         Image(systemName: "chevron.down")
@@ -831,6 +832,7 @@ struct NowPlayingView: View {
       Spacer()
 
       Button {
+        AppHaptics.tap()
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
           centerMode = centerMode == .queue ? .artwork : .queue
         }

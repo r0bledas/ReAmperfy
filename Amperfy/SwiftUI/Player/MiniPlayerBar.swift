@@ -58,15 +58,11 @@ struct MiniPlayerBar: View {
             .frame(width: 42, height: 42)
 
             VStack(alignment: .leading, spacing: 2) {
-              Text(playerState.displayTitle)
-                .font(.subheadline.weight(.semibold))
+              MarqueeText(text: playerState.displayTitle, font: .subheadline.weight(.semibold), height: 20)
                 .foregroundStyle(.primary)
-                .lineLimit(1)
               if !playerState.displaySubtitle.isEmpty {
-                Text(playerState.displaySubtitle)
-                  .font(.caption)
+                MarqueeText(text: playerState.displaySubtitle, font: .caption, height: 16)
                   .foregroundStyle(.secondary)
-                  .lineLimit(1)
               }
             }
           }
@@ -197,23 +193,26 @@ struct MiniPlayerBar: View {
         .frame(width: isInline ? 30 : 36, height: isInline ? 30 : 36)
 
         VStack(alignment: .leading, spacing: 1) {
-          Text(playerState.displayTitle)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
+          MarqueeText(
+            text: playerState.displayTitle,
+            font: .subheadline.weight(.semibold),
+            height: 20
+          )
+          .foregroundStyle(.primary)
 
           if !isInline, !playerState.displaySubtitle.isEmpty {
-            Text(playerState.displaySubtitle)
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .lineLimit(1)
+            MarqueeText(
+              text: playerState.displaySubtitle,
+              font: .caption,
+              height: 16
+            )
+            .foregroundStyle(.secondary)
           }
         }
-
-        Spacer(minLength: 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
 
         Button {
-          Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
+          AppHaptics.tap()
           playerState.togglePlayPause()
         } label: {
           Image(systemName: playButtonIcon)
@@ -228,7 +227,7 @@ struct MiniPlayerBar: View {
 
         if !isInline {
           Button {
-            Haptics.light.vibrate(isHapticsEnabled: themeState.isHapticsEnabled)
+            AppHaptics.tap()
             if playerState.playerMode == .music {
               playerState.playNext()
             } else {

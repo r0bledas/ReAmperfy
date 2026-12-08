@@ -147,6 +147,7 @@ final class AppCoordinator {
   // MARK: - Navigation
 
   func navigate(to route: AppRoute) {
+    AppHaptics.tap()
     if isNowPlayingPresented {
       isNowPlayingPresented = false
     }
@@ -161,6 +162,7 @@ final class AppCoordinator {
   }
 
   func openInLibrary(_ route: AppRoute) {
+    AppHaptics.tap()
     dismissAllModals()
     selectedTab = .library
     libraryPath = NavigationPath()
@@ -168,6 +170,7 @@ final class AppCoordinator {
   }
 
   func openSearch() {
+    AppHaptics.tap()
     dismissAllModals()
     selectedTab = .search
     searchPath = NavigationPath()
@@ -175,6 +178,7 @@ final class AppCoordinator {
   }
 
   func presentNowPlaying(_ direction: PopupPlayerDirection) {
+    AppHaptics.tap()
     switch direction {
     case .open:
       isNowPlayingPresented = true

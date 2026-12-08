@@ -38,16 +38,27 @@ struct LibraryRootView: View {
     List {
       Section {
         ForEach(visibleCategories, id: \.self) { category in
-          NavigationLink(value: AppCoordinator.AppRoute.libraryCategory(category)) {
-            Label {
-              Text(category.displayName)
-                .font(.body)
-            } icon: {
-              Image(uiImage: category.image)
-                .renderingMode(.template)
-                .foregroundStyle(themeState.accentColor)
+          Button {
+            coordinator.navigate(to: .libraryCategory(category))
+          } label: {
+            HStack {
+              Label {
+                Text(category.displayName)
+                  .font(.body)
+                  .foregroundStyle(.primary)
+              } icon: {
+                Image(uiImage: category.image)
+                  .renderingMode(.template)
+                  .foregroundStyle(themeState.accentColor)
+              }
+              Spacer()
+              Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
           }
+          .buttonStyle(.plain)
         }
       }
 
@@ -81,6 +92,7 @@ struct LibraryRootView: View {
       ToolbarItemGroup(placement: .topBarTrailing) {
         SyncLibraryToolbarButton()
         Button {
+          AppHaptics.tap()
           isShowingEditor = true
         } label: {
           Image(systemName: "pencil")

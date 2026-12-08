@@ -51,6 +51,9 @@ struct MainShellView: View {
       }
     }
     .tabViewStyle(.sidebarAdaptable)
+    .onChange(of: coordinator.selectedTab) { _, _ in
+      AppHaptics.tap()
+    }
     #if !targetEnvironment(macCatalyst)
       .tabBarMinimizeBehavior(themeState.isToolbarPlayerAutoCollapse ? .onScrollDown : .never)
       .tabViewBottomAccessory {

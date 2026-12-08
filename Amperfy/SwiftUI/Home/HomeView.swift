@@ -199,6 +199,7 @@ struct HomeView: View {
                     Spacer()
                     if section.isRandomSection {
                       Button {
+                        AppHaptics.tap()
                         vm.refreshRandomSection(section)
                       } label: {
                         Image(systemName: "arrow.clockwise")
@@ -243,6 +244,7 @@ struct HomeView: View {
       ToolbarItemGroup(placement: .topBarTrailing) {
         SyncLibraryToolbarButton()
         Button {
+          AppHaptics.tap()
           isShowingEditor = true
         } label: {
           Image(systemName: "pencil")
