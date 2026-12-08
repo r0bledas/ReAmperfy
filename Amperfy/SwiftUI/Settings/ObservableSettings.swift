@@ -255,7 +255,7 @@ final class Settings: ObservableObject {
   @Published
   var playHistoryPolicy = PlayHistoryRetentionPolicy()
   @Published
-  var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .albumColor
+  var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .accent
   @Published
   var miniPlayerProgressCustomColor: Color = .blue
 }

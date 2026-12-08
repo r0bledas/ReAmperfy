@@ -72,7 +72,7 @@ final class AppThemeState {
   var isGlobalButtonHapticsEnabled = true
   var homeShortcuts: [LibraryDisplayType] = [.songs]
   var playHistoryPolicy = PlayHistoryRetentionPolicy()
-  var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .albumColor
+  var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .accent
   var miniPlayerProgressCustomColor: Color = .blue
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
@@ -171,7 +171,7 @@ final class AppSettingsBridge: NSObject {
     guard let raw = UserDefaults.standard.string(forKey: progressColorModeKey),
           let mode = MiniPlayerProgressColorMode(rawValue: raw)
     else {
-      return .albumColor
+      return .accent
     }
     return mode
   }

@@ -313,14 +313,16 @@ private struct MiniPlayerProgressStrip: View {
     GeometryReader { geo in
       let width = max(geo.size.width, 1)
       ZStack(alignment: .leading) {
-        Rectangle()
+        Capsule()
           .fill(Color.primary.opacity(0.14))
-        Rectangle()
+        Capsule()
           .fill(barColor)
-          .frame(width: width * progress)
+          .frame(width: max(width * progress, progress > 0 ? 4 : 0))
+          .animation(.linear(duration: 0.25), value: progress)
       }
     }
     .frame(height: 4)
+    .padding(.horizontal, 12)
     .animation(.easeInOut(duration: 0.45), value: barColor)
     .task(id: "\(currentArtworkPath ?? "")|\(playerState.artworkRevision)|\(themeState.miniPlayerProgressColorMode.rawValue)") {
       guard themeState.miniPlayerProgressColorMode == .albumColor,
