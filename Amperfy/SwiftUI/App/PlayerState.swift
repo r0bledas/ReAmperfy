@@ -303,10 +303,11 @@ final class PlayerState: NSObject, MusicPlayable {
     player.playShuffled(context: context)
   }
 
-  func play(playerIndex: PlayerIndex) {
-    ListeningIntelligenceStore.shared.markNextInitiation(
-      playerIndex.queueType == .user ? .userQueued : .intentionalSelection
-    )
+  func play(
+    playerIndex: PlayerIndex,
+    initiation: PlayInitiationTrigger = .intentionalSelection
+  ) {
+    ListeningIntelligenceStore.shared.markNextInitiation(initiation)
     player.play(playerIndex: playerIndex)
   }
 

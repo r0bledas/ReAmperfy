@@ -93,7 +93,10 @@ struct QueuePlayerView: View {
               ForEach(Array(playerState.userQueue.enumerated()), id: \.offset) { idx, item in
                 queueRow(item: item, isMovable: true) {
                   AppHaptics.tap()
-                  playerState.play(playerIndex: PlayerIndex(queueType: .user, index: idx))
+                  playerState.play(
+                    playerIndex: PlayerIndex(queueType: .user, index: idx),
+                    initiation: .userQueued
+                  )
                 }
               }
               .onMove { from, to in
