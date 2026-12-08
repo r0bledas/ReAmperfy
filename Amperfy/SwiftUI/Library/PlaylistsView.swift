@@ -85,7 +85,7 @@ struct PlaylistsView: View {
       }
     }
     .navigationTitle("Playlists")
-    .searchable(text: $searchText, prompt: "Search Playlists")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         HStack(spacing: 12) {

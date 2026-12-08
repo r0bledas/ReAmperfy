@@ -170,7 +170,7 @@ struct AlbumsView: View {
       }
     }
     .navigationTitle(titleText)
-    .searchable(text: $searchText, prompt: "Search Albums")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         Menu {

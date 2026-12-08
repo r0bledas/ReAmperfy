@@ -72,7 +72,7 @@ struct PlaylistPickerSheet: View {
           }
         }
       }
-      .searchable(text: $searchText, prompt: "Filter Playlists")
+      .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
       .navigationTitle("Add to Playlist")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {

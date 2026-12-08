@@ -270,9 +270,6 @@ struct HomeView: View {
         viewModel = HomeViewModel(account: account)
       }
       await viewModel?.refreshIfNeeded(force: false)
-      try? await Task.sleep(for: .milliseconds(120))
-      guard !Task.isCancelled else { return }
-      SongsLibraryPreloader.shared.prewarmIfNeeded(account: account)
     }
     .onChange(of: themeState.isOfflineMode) { _, _ in
       viewModel?.reloadForOfflineModeChange()

@@ -142,7 +142,7 @@ struct GenreDetailView: View {
     .listStyle(.plain)
     .navigationTitle(genre.name)
     .navigationBarTitleDisplayMode(.inline)
-    .searchable(text: $searchText, prompt: "Search \(genre.name)")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .refreshable {
       await fetchGenre(force: true)
     }

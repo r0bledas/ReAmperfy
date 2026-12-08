@@ -20,6 +20,21 @@ extension View {
       RouteDestinationView(account: account, route: route)
     }
   }
+
+  /// Keeps the search bar permanently visible on iOS instead of flashing during push
+  /// transitions and collapsing behind the navigation bar.
+  @ViewBuilder
+  func alwaysVisibleSearchable(text: Binding<String>, prompt: String = "Search...") -> some View {
+    #if targetEnvironment(macCatalyst)
+      self
+        .searchable(text: text, placement: .automatic, prompt: prompt)
+        .scrollDismissesKeyboard(.immediately)
+    #else
+      self
+        .searchable(text: text, placement: .navigationBarDrawer(displayMode: .always), prompt: prompt)
+        .scrollDismissesKeyboard(.immediately)
+    #endif
+  }
 }
 
 // MARK: - RouteDestinationView

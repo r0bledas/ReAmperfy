@@ -55,7 +55,7 @@ struct RadiosView: View {
       }
     }
     .navigationTitle("Radios")
-    .searchable(text: $searchText, prompt: "Search Radios")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .onAppear {
       if frc == nil {
         let controller = RadiosFetchedResultsController(

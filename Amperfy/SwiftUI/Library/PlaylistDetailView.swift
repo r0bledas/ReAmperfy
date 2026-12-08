@@ -361,7 +361,7 @@ struct PlaylistAddSongsSheet: View {
         }
       }
       .listStyle(.plain)
-      .searchable(text: $searchText, prompt: "Search Songs to Add")
+      .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
       .navigationTitle("Add Songs")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {

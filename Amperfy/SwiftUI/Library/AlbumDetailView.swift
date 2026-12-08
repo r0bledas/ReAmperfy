@@ -91,7 +91,7 @@ struct AlbumDetailView: View {
         }
       }
       .listStyle(.plain)
-      .searchable(text: $searchText, prompt: "Search in Album")
+      .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
       .refreshable {
         await fetchAlbum(force: true)
       }

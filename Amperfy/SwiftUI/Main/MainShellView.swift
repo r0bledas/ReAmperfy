@@ -54,6 +54,11 @@ struct MainShellView: View {
     .onChange(of: coordinator.selectedTab) { _, _ in
       AppHaptics.tap()
     }
+    .task(id: account.info.ident) {
+      try? await Task.sleep(for: .milliseconds(60))
+      guard !Task.isCancelled else { return }
+      SongsLibraryPreloader.shared.prewarmIfNeeded(account: account)
+    }
     #if !targetEnvironment(macCatalyst)
       .tabBarMinimizeBehavior(themeState.isToolbarPlayerAutoCollapse ? .onScrollDown : .never)
       .tabViewBottomAccessory {

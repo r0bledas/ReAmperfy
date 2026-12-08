@@ -65,7 +65,7 @@ struct GenresView: View {
       }
     }
     .navigationTitle("Genres")
-    .searchable(text: $searchText, prompt: "Search Genres")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .toolbar {
       if !themeState.isOfflineMode {
         ToolbarItem(placement: .topBarTrailing) {

@@ -70,7 +70,7 @@ struct PodcastDetailView: View {
         }
       }
       .listStyle(.plain)
-      .searchable(text: $searchText, prompt: "Search Episodes")
+      .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
       .refreshable {
         await fetchPodcast(force: true)
       }

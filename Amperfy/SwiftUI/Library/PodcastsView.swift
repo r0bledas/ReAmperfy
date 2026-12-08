@@ -88,7 +88,7 @@ struct PodcastsView: View {
     }
     .listStyle(.plain)
     .navigationTitle("Podcasts")
-    .searchable(text: $searchText, prompt: "Search Podcasts")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .refreshable {
       await syncFromRemote(force: true)
     }

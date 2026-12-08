@@ -88,6 +88,10 @@ struct SongsView: View {
   @State
   private var usingPreloaded = false
   @State
+  private var hasLoadedLocal = false
+  @State
+  private var visibleLimit = 60
+  @State
   private var searchText = ""
   @State
   private var onlyCached = false
@@ -102,9 +106,27 @@ struct SongsView: View {
     activeObserver.objects
   }
 
+  private var displayedSongMOs: ArraySlice<SongMO> {
+    songMOs.prefix(visibleLimit)
+  }
+
   var body: some View {
     Group {
-      if songMOs.isEmpty {
+      if !hasLoadedLocal && songMOs.isEmpty {
+        List {
+          Section {
+            PlayShuffleActionBar(
+              isPlayEnabled: false,
+              isShuffleEnabled: false,
+              onPlay: {},
+              onShuffle: {}
+            )
+            .listRowSeparator(.hidden)
+          }
+          SkeletonBackboneRows(count: 10, showArtwork: true)
+        }
+        .listStyle(.plain)
+      } else if songMOs.isEmpty {
         ContentUnavailableView {
           Label("No Songs", systemImage: "music.note")
         } description: {
@@ -118,6 +140,7 @@ struct SongsView: View {
           }
         }
       } else {
+        let visible = displayedSongMOs
         List {
           Section {
             PlayShuffleActionBar(
@@ -133,7 +156,7 @@ struct SongsView: View {
             .listRowSeparator(.hidden)
           }
 
-          ForEach(songMOs, id: \.objectID) { songMO in
+          ForEach(visible, id: \.objectID) { songMO in
             let song = Song(managedObject: songMO)
             SongRowView(
               song: song,
@@ -143,6 +166,11 @@ struct SongsView: View {
                 playSong(songMO: songMO)
               }
             )
+            .onAppear {
+              if visibleLimit < songMOs.count, songMO.objectID == visible.last?.objectID {
+                visibleLimit = min(visibleLimit + 180, songMOs.count)
+              }
+            }
           }
         }
         .listStyle(.plain)
@@ -152,7 +180,7 @@ struct SongsView: View {
       }
     }
     .navigationTitle(category == .favorites ? "Favorite Songs" : "Songs")
-    .searchable(text: $searchText, prompt: "Search...")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         Menu {
@@ -195,17 +223,24 @@ struct SongsView: View {
         ) {
           fetchedController = preloaded.0
           usingPreloaded = true
-        } else {
-          rebuildController()
+          hasLoadedLocal = true
         }
       }
     }
     .task {
+      if fetchedController == nil {
+        await Task.yield()
+        rebuildController()
+        hasLoadedLocal = true
+      }
       if category == .favorites {
         await syncFromRemote(force: false)
       }
     }
-    .onChange(of: searchText) { _, _ in applySearch() }
+    .onChange(of: searchText) { _, _ in
+      visibleLimit = 60
+      applySearch()
+    }
     .onChange(of: onlyCached) { _, _ in applySearch() }
     .onChange(of: themeState.isOfflineMode) { _, newValue in
       onlyCached = newValue

@@ -80,7 +80,7 @@ struct ArtistsView: View {
       }
     }
     .navigationTitle(initialFilter == .favorites ? "Favorite Artists" : "Artists")
-    .searchable(text: $searchText, prompt: "Search Artists")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         Menu {

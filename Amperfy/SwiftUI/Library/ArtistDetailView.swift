@@ -108,7 +108,7 @@ struct ArtistDetailView: View {
     .listStyle(.plain)
     .navigationTitle(artist.name)
     .navigationBarTitleDisplayMode(.inline)
-    .searchable(text: $searchText, prompt: "Search Artist")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .refreshable {
       await fetchArtist(force: true)
     }

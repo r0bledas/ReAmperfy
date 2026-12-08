@@ -61,7 +61,7 @@ struct MusicFoldersView: View {
       }
     }
     .navigationTitle("Directories")
-    .searchable(text: $searchText, prompt: "Search Music Folders")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .refreshable {
       await syncFolders(force: true)
     }
@@ -137,7 +137,7 @@ struct IndexesView: View {
     }
     .navigationTitle(musicFolder.name)
     .navigationBarTitleDisplayMode(.inline)
-    .searchable(text: $searchText, prompt: "Search Folders")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .refreshable {
       await syncIndexes(force: true)
     }
@@ -266,7 +266,7 @@ struct DirectoryDetailView: View {
     .listStyle(.plain)
     .navigationTitle(directory.name)
     .navigationBarTitleDisplayMode(.inline)
-    .searchable(text: $searchText, prompt: "Search Folder")
+    .alwaysVisibleSearchable(text: $searchText, prompt: "Search...")
     .refreshable {
       await fetchDirectory(force: true)
     }
