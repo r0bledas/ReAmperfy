@@ -130,6 +130,24 @@ struct PlayHistoryRetentionPolicy: Equatable, Codable, Sendable {
   }
 }
 
+enum MiniPlayerProgressColorMode: String, CaseIterable, Identifiable, Codable, Sendable {
+  case albumColor
+  case accent
+  case white
+  case custom
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .albumColor: "Album Color"
+    case .accent: "App Accent"
+    case .white: "White"
+    case .custom: "Custom Color"
+    }
+  }
+}
+
 final class Settings: ObservableObject {
   @Published
   var isOfflineMode = false
@@ -236,4 +254,8 @@ final class Settings: ObservableObject {
   var homeShortcuts: [LibraryDisplayType] = [.songs]
   @Published
   var playHistoryPolicy = PlayHistoryRetentionPolicy()
+  @Published
+  var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .albumColor
+  @Published
+  var miniPlayerProgressCustomColor: Color = .blue
 }

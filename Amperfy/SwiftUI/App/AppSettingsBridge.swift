@@ -72,6 +72,8 @@ final class AppThemeState {
   var isGlobalButtonHapticsEnabled = true
   var homeShortcuts: [LibraryDisplayType] = [.songs]
   var playHistoryPolicy = PlayHistoryRetentionPolicy()
+  var miniPlayerProgressColorMode: MiniPlayerProgressColorMode = .albumColor
+  var miniPlayerProgressCustomColor: Color = .blue
   var isAutoplayEnabled = false
   var nonstopPlaybackMode: NonstopPlaybackMode = .relatedSongs
   var appearanceMode: UIUserInterfaceStyle = .unspecified
@@ -127,6 +129,8 @@ final class AppThemeState {
     isGlobalButtonHapticsEnabled = UserDefaults.standard.object(forKey: AppSettingsBridge.globalButtonHapticsKey) as? Bool ?? true
     homeShortcuts = AppSettingsBridge.loadHomeShortcuts()
     playHistoryPolicy = AppSettingsBridge.loadPlayHistoryPolicy()
+    miniPlayerProgressColorMode = AppSettingsBridge.loadProgressColorMode()
+    miniPlayerProgressCustomColor = AppSettingsBridge.loadProgressCustomColor()
     isAutoplayEnabled = user.isAutoplayEnabled
     if let rawMode = UserDefaults.standard.string(forKey: AppSettingsBridge.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
@@ -160,6 +164,36 @@ final class AppSettingsBridge: NSObject {
   static let globalButtonHapticsKey = "reamperfy.globalButtonHaptics"
   static let homeShortcutsKey = "reamperfy.homeShortcuts"
   static let playHistoryPolicyKey = "reamperfy.playHistoryPolicy"
+  static let progressColorModeKey = "reamperfy.progressColorMode"
+  static let progressCustomColorKey = "reamperfy.progressCustomColorRGBA"
+
+  static func loadProgressColorMode() -> MiniPlayerProgressColorMode {
+    guard let raw = UserDefaults.standard.string(forKey: progressColorModeKey),
+          let mode = MiniPlayerProgressColorMode(rawValue: raw)
+    else {
+      return .albumColor
+    }
+    return mode
+  }
+
+  static func loadProgressCustomColor() -> Color {
+    guard let rgba = UserDefaults.standard.array(forKey: progressCustomColorKey) as? [Double],
+          rgba.count == 4
+    else {
+      return .blue
+    }
+    return Color(.sRGB, red: rgba[0], green: rgba[1], blue: rgba[2], opacity: rgba[3])
+  }
+
+  static func saveProgressCustomColor(_ color: Color) {
+    let uiColor = UIColor(color)
+    var r: CGFloat = 0
+    var g: CGFloat = 0
+    var b: CGFloat = 0
+    var a: CGFloat = 1
+    uiColor.getRed(&r, green: &g, blue: &b, alpha: &a)
+    UserDefaults.standard.set([Double(r), Double(g), Double(b), Double(a)], forKey: progressCustomColorKey)
+  }
 
   static func loadHomeShortcuts() -> [LibraryDisplayType] {
     guard let raw = UserDefaults.standard.array(forKey: homeShortcutsKey) as? [Int] else {
@@ -669,6 +703,24 @@ final class AppSettingsBridge: NSObject {
         PlayHistoryStore.shared.applyPolicy(newValue)
       }
       .store(in: &cancellables)
+
+    settings.$miniPlayerProgressColorMode
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        UserDefaults.standard.set(newValue.rawValue, forKey: Self.progressColorModeKey)
+        themeState.miniPlayerProgressColorMode = newValue
+      }
+      .store(in: &cancellables)
+
+    settings.$miniPlayerProgressCustomColor
+      .dropFirst()
+      .sink { [weak self] newValue in
+        guard let self else { return }
+        Self.saveProgressCustomColor(newValue)
+        themeState.miniPlayerProgressCustomColor = newValue
+      }
+      .store(in: &cancellables)
   }
 
   func loadFromStorage() {
@@ -716,6 +768,8 @@ final class AppSettingsBridge: NSObject {
     settings.isGlobalButtonHapticsEnabled = UserDefaults.standard.object(forKey: Self.globalButtonHapticsKey) as? Bool ?? true
     settings.homeShortcuts = Self.loadHomeShortcuts()
     settings.playHistoryPolicy = Self.loadPlayHistoryPolicy()
+    settings.miniPlayerProgressColorMode = Self.loadProgressColorMode()
+    settings.miniPlayerProgressCustomColor = Self.loadProgressCustomColor()
     if let rawMode = UserDefaults.standard.string(forKey: Self.nonstopPlaybackModeKey),
        let mode = NonstopPlaybackMode(rawValue: rawMode) {
       settings.nonstopPlaybackMode = mode

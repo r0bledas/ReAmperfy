@@ -186,29 +186,30 @@ struct QueuePlayerView: View {
     actionTitle: String? = nil,
     action: (() -> ())? = nil
   ) -> some View {
-    HStack(alignment: .firstTextBaseline) {
-      Text(title)
-        .font(.subheadline.weight(.bold))
-        .foregroundStyle(Color.white.opacity(0.92))
-        .lineLimit(1)
-      Spacer(minLength: 8)
-      if let actionTitle, let action {
-        Button(actionTitle, action: action)
-          .font(.caption.weight(.semibold))
-          .foregroundStyle(Color.white.opacity(0.85))
-          .buttonStyle(.plain)
+    VStack(alignment: .leading, spacing: 6) {
+      LinearGradient(
+        colors: [.clear, Color.white.opacity(0.22), Color.white.opacity(0.22), .clear],
+        startPoint: .leading,
+        endPoint: .trailing
+      )
+      .frame(height: 0.5)
+
+      HStack(alignment: .firstTextBaseline) {
+        Text(title)
+          .font(.subheadline.weight(.bold))
+          .foregroundStyle(Color.white.opacity(0.95))
+          .lineLimit(1)
+        Spacer(minLength: 8)
+        if let actionTitle, let action {
+          Button(actionTitle, action: action)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(Color.white.opacity(0.85))
+            .buttonStyle(.plain)
+        }
       }
     }
-    .padding(.top, 10)
-    .padding(.bottom, 4)
-    .background(
-      LinearGradient(
-        colors: [Color.white.opacity(0.08), Color.clear],
-        startPoint: .top,
-        endPoint: .bottom
-      )
-      .padding(.horizontal, -20)
-    )
+    .padding(.top, 8)
+    .padding(.bottom, 2)
     .listRowBackground(Color.clear)
     .listRowSeparator(.hidden)
     .moveDisabled(true)

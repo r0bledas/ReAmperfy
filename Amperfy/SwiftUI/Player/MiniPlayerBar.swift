@@ -270,18 +270,70 @@ private struct MiniPlayerProgressStrip: View {
   let accentColor: Color
   @Environment(PlayerState.self)
   private var playerState
+  @Environment(AppThemeState.self)
+  private var themeState
+  @State
+  private var albumAccentColor: Color?
 
   private var progress: Double {
     guard playerState.duration > 0, !playerState.isLiveRadio else { return 0 }
     return min(max(playerState.elapsedTime / playerState.duration, 0), 1)
   }
 
+  private var currentArtworkPath: String? {
+    guard let playable = playerState.currentlyPlaying else { return nil }
+    let accounts = AmperKit.shared.storage.settings.accounts
+    let pref: ArtworkDisplayPreference
+    if let accountInfo = playable.account?.info {
+      pref = accounts.getSetting(accountInfo).read.artworkDisplayPreference
+    } else {
+      pref = accounts.activeSetting.read.artworkDisplayPreference
+    }
+    return playable.imagePath(setting: pref) ?? playable.asSong?.album?.imagePath(setting: pref)
+  }
+
+  private var barColor: Color {
+    switch themeState.miniPlayerProgressColorMode {
+    case .albumColor:
+      if let path = currentArtworkPath,
+         let cached = ArtworkImageCache.shared.cachedPalette(for: path) {
+        return cached.highlight
+      }
+      return albumAccentColor ?? accentColor
+    case .accent:
+      return accentColor
+    case .white:
+      return .white
+    case .custom:
+      return themeState.miniPlayerProgressCustomColor
+    }
+  }
+
   var body: some View {
     GeometryReader { geo in
-      Rectangle()
-        .fill(accentColor.opacity(0.75))
-        .frame(width: geo.size.width * progress, height: 2)
+      let width = max(geo.size.width, 1)
+      ZStack(alignment: .leading) {
+        Rectangle()
+          .fill(Color.primary.opacity(0.14))
+        Rectangle()
+          .fill(barColor)
+          .frame(width: width * progress)
+      }
     }
-    .frame(height: 2)
+    .frame(height: 4)
+    .animation(.easeInOut(duration: 0.45), value: barColor)
+    .task(id: "\(currentArtworkPath ?? "")|\(playerState.artworkRevision)|\(themeState.miniPlayerProgressColorMode.rawValue)") {
+      guard themeState.miniPlayerProgressColorMode == .albumColor,
+            let path = currentArtworkPath
+      else {
+        albumAccentColor = nil
+        return
+      }
+      if let cached = ArtworkImageCache.shared.cachedPalette(for: path) {
+        albumAccentColor = cached.highlight
+      } else if let extracted = await ArtworkImageCache.shared.palette(for: path) {
+        albumAccentColor = extracted.highlight
+      }
+    }
   }
 }

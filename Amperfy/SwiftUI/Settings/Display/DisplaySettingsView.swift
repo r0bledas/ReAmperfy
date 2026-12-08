@@ -210,8 +210,30 @@ struct DisplaySettingsView: View {
               title: "Show Audio Visualizer",
               isOn: $settings.isShowAudioVisualizer
             )
+            SettingsRow(title: "Progress Bar Color") {
+              Menu(settings.miniPlayerProgressColorMode.title) {
+                ForEach(MiniPlayerProgressColorMode.allCases) { mode in
+                  Button {
+                    settings.miniPlayerProgressColorMode = mode
+                  } label: {
+                    if settings.miniPlayerProgressColorMode == mode {
+                      Label(mode.title, systemImage: "checkmark")
+                    } else {
+                      Text(mode.title)
+                    }
+                  }
+                }
+              }
+            }
+            if settings.miniPlayerProgressColorMode == .custom {
+              ColorPicker(
+                "Custom Progress Color",
+                selection: $settings.miniPlayerProgressCustomColor,
+                supportsOpacity: false
+              )
+            }
           },
-          footer: "Customize which controls and audio details appear in the Now Playing screen and menus.",
+          footer: "Customize which controls, progress bar colors, and audio details appear in the player.",
           header: "Now Playing"
         )
 
